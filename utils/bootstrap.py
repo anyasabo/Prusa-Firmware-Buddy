@@ -52,18 +52,18 @@ dependencies = {
         },
     },
     'cmake': {
-        'version': '3.28.3',
+        'version': '4.5.2',
         'url': {
-            'Linux': 'https://github.com/Kitware/CMake/releases/download/v3.28.3/cmake-3.28.3-linux-x86_64.tar.gz',
-            'Linux-aarch64': 'https://prusa-buddy-firmware-dependencies.s3.eu-central-1.amazonaws.com/cmake-3.28.3-Linux-aarch64.tar.gz',
-            'Windows': 'https://github.com/Kitware/CMake/releases/download/v3.28.3/cmake-3.28.3-windows-x86_64.zip',
-            'Darwin': 'https://github.com/Kitware/CMake/releases/download/v3.28.3/cmake-3.28.3-macos-universal.tar.gz',
+            'Linux': 'https://github.com/Kitware/CMake/releases/download/v4.5.2/cmake-4.5.2-linux-x86_64.tar.gz',
+            'Linux-aarch64': 'https://github.com/Kitware/CMake/releases/download/v4.5.2/cmake-4.5.2-linux-aarch64.tar.gz',
+            'Windows': 'https://github.com/Kitware/CMake/releases/download/v4.5.2/cmake-4.5.2-windows-x86_64.zip',
+            'Darwin': 'https://github.com/Kitware/CMake/releases/download/v4.5.2/cmake-4.5.2-macos-universal.tar.gz',
         },
         'sha256': {
-            'Linux': '804d231460ab3c8b556a42d2660af4ac7a0e21c98a7f8ee3318a74b4a9a187a6',
-            'Linux-aarch64': '29e1949e598fd84827a13480bdda39a9465e096c242ad146173dc2dd64cffd71',
-            'Windows': 'cac7916f7e1e73a25de857704c94fd5b72ba9fe2f055356b5602d2f960e50e5b',
-            'Darwin': 'd9e2c22fec920a4d1f6b0d0683c035d799475c179c91e41e1a7fbfab610a0305',
+            'Linux': '0a00a79ae6bf9f829d9b88a9b1a770db7a5d6fc188cc18cdec698916ec9c257a',
+            'Linux-aarch64': '293b43e1be5c99147cdbe5eac3b217991df9da70657f45f04bf017d809faf553',
+            'Windows': '146cb18047db605762c0ac1297fc52236d6d03ac0b866a40bbd680534d96d01d',
+            'Darwin': '55d0cc30ab949dfa074a84cce5b90b45554ed035e032cd6470bc8dae09e86778',
         },
     },
     'gcc-arm-none-eabi': {

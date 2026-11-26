@@ -78,7 +78,7 @@ public:
 
 } // namespace
 
-TEST_CASE("httpc: a slow write that makes progress does not time out when the clock wraps", "[http][timeout][!shouldfail]") {
+TEST_CASE("httpc: a slow write that makes progress does not time out when the clock wraps", "[http][timeout]") {
     // Each write takes 100 ms and sends one byte. The timeout is 5 s for each write, so the
     // request must go out. The clock wraps during the request.
     set_time_ms(UINT32_MAX - 2000);
@@ -96,7 +96,7 @@ TEST_CASE("httpc: a slow write that makes progress does not time out when the cl
     CHECK(conn.sent.ends_with("\r\n\r\n"));
 }
 
-TEST_CASE("httpc: a stalled write times out when the clock wraps", "[http][timeout][!shouldfail]") {
+TEST_CASE("httpc: a stalled write times out when the clock wraps", "[http][timeout]") {
     // No write makes progress, and each write takes 1 s. After more than 5 s, the request
     // must stop with a timeout. The clock wraps during the wait.
     set_time_ms(UINT32_MAX - 5500);

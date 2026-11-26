@@ -6,13 +6,17 @@ add_executable(
   ${CMAKE_SOURCE_DIR}/src/common/http/connection.cpp
   ${CMAKE_SOURCE_DIR}/src/common/http/httpc.cpp
   ${CMAKE_SOURCE_DIR}/src/common/http/resp_parser.cpp
-  ${CMAKE_SOURCE_DIR}/src/common/http/os_porting.cpp
   ${CMAKE_SOURCE_DIR}/src/common/http/websocket.cpp
   buffered_conn.cpp
   http_client.cpp
+  httpc_timeout.cpp
   websocket.cpp
   missing_functions.c
   mock_printer_model.cpp
+  # Instead of os_porting.cpp: httpc_timeout.cpp controls the clock of httpc.cpp. The mock clock is
+  # for the whole binary: in the other tests the clock does not advance, so a tx() that never makes
+  # progress does not time out.
+  time_mock.cpp
   )
 target_include_directories(
   common_http_tests

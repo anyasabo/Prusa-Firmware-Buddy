@@ -266,7 +266,7 @@ TEST_CASE("Marlin::MMU2::ProtocolLogic Idle", "[Marlin][MMU2]") {
 }
 
 /// Verify the protocol_logic layer - the link timeout is correct when millis() wraps (each 2^32 ms, 49.7 days)
-TEST_CASE("Marlin::MMU2::ProtocolLogic no timeout when millis wraps", "[Marlin][MMU2][!shouldfail]") {
+TEST_CASE("Marlin::MMU2::ProtocolLogic no timeout when millis wraps", "[Marlin][MMU2]") {
     using namespace MMU2;
     InitEnvironment(MMU2::FilamentState::NOT_PRESENT);
     // The communication starts 5 ms before the wrap. InitCommunication steps 10 ms and expects no timeout.

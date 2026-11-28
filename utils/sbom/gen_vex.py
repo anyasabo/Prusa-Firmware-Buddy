@@ -94,10 +94,9 @@ TRIAGE: dict[str, list[Decision]] = {
         not_affected(
             ["CVE-2025-66442"], NP,
             "Only occurs with LLVM select-optimize; Buddy builds with GCC."),
-        affected(
-            ["CVE-2026-115492"],
-            "Undefine MBEDTLS_AES_ROM_TABLES (the tables then use about 2.5 KB of RAM with MBEDTLS_AES_FEWER_TABLES), or move to hardware AES.",
-            f"MBEDTLS_AES_ROM_TABLES is on ({MBEDTLS_CRYPTO_CFG}), so the AES tables are read through the flash accelerator cache. No release fixes this: it is a configuration choice. The advisory says that short-lived TLS session keys are not at risk; the attacker needs the timing of many AES calls with one key. Keys that live longer: the AES-256 key of the global PSA random generator (CTR_DRBG), which is in RAM from boot and changes after each request of at most 1024 bytes (64 AES blocks); the key of one Connect transfer (AES-CTR, src/transfers/decrypt.cpp, iX); the key of one E2EE G-code file (AES-CBC)."
+        not_affected(
+            ["CVE-2026-115492"], NP,
+            f"AES tables in flash: MBEDTLS_AES_ROM_TABLES is off ({MBEDTLS_CRYPTO_CFG}), the advisory's work-around. The tables are in SRAM, which has no cache and no wait states on the STM32F4. ARIA and Camellia are not built."
         ),
         not_affected(
             ["CVE-2026-116462"], NP,
@@ -120,10 +119,9 @@ TRIAGE: dict[str, list[Decision]] = {
         not_affected(
             ["CVE-2025-66442"], NP,
             "Only occurs with LLVM select-optimize; Buddy builds with GCC."),
-        affected(
-            ["CVE-2026-115492"],
-            "Undefine MBEDTLS_AES_ROM_TABLES (the tables then use about 2.5 KB of RAM with MBEDTLS_AES_FEWER_TABLES), or move to hardware AES.",
-            f"MBEDTLS_AES_ROM_TABLES is on ({MBEDTLS_CRYPTO_CFG}). See the same CVE for mbedtls."
+        not_affected(
+            ["CVE-2026-115492"], NP,
+            f"AES tables in flash: MBEDTLS_AES_ROM_TABLES is off ({MBEDTLS_CRYPTO_CFG}). See the same CVE for mbedtls."
         ),
     ],
     "lib/Middlewares/Third_Party/FatFs": [

@@ -35,9 +35,12 @@ Decryptor::Decryptor(const Block &key, const Block &nonce, size_t offset, size_t
     if (psa_import_key(&attributes, key.data(), key.size(), &key_id) != PSA_SUCCESS) {
         return;
     }
-    if (psa_cipher_decrypt_setup(&operation, key_id, PSA_ALG_CTR) == PSA_SUCCESS
-        && psa_cipher_set_iv(&operation, counter.data(), counter.size()) != PSA_SUCCESS) {
-        psa_cipher_abort(&operation);
+    if (psa_cipher_decrypt_setup(&operation, key_id, PSA_ALG_CTR) == PSA_SUCCESS) {
+        if (psa_cipher_set_iv(&operation, counter.data(), counter.size()) == PSA_SUCCESS) {
+            is_valid = true;
+        } else {
+            psa_cipher_abort(&operation);
+        }
     }
     psa_destroy_key(key_id);
 }

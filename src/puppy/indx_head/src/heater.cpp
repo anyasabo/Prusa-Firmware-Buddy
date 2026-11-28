@@ -2,6 +2,7 @@
 #include "heater.hpp"
 
 #include <algorithm>
+#include <limits>
 #include <stm32c0xx_hal.h>
 #include "hal.hpp"
 #include <app.hpp>
@@ -113,6 +114,19 @@ static constexpr fpm::fixed_16_16 pid_p = static_cast<fpm::fixed_16_16>(0.6f) * 
 static constexpr fpm::fixed_16_16 pid_i = (static_cast<fpm::fixed_16_16>(1.2f) * Ku * Tu) / 300;
 static constexpr fpm::fixed_16_16 pid_d = (static_cast<fpm::fixed_16_16>(0.075f) * Ku / Tu) * 300;
 
+// fixed_16_16 multiplies by an integer in int32_t, with no saturation. The D gain has a raw
+// value of approximately 441'000, so a change above 48.7 °C in one step would overflow. A real
+// nozzle changes much less in one step (3.3 ms), but the TPIS filter passes a jump below 50 °C
+// at once, and any jump after 3 readings. Clamp the inputs of the products: the output
+// saturates long before these limits, so the clamp does not change it. The asserts cover the
+// products and an integral near the output limit. The integral itself has no hard bound.
+constexpr int32_t max_err_centideg = 65'535; // target 0 to 300 °C, current temperature in int16_t
+constexpr int32_t max_derr_centideg = 4'000;
+static_assert(int64_t { max_err_centideg } * pid_p.raw_value() + int64_t { max_derr_centideg } * pid_d.raw_value()
+        + int64_t { InductionHeater::limited_max_power } * fpm::fixed_16_16 { 1 }.raw_value() * 2
+    < std::numeric_limits<int32_t>::max());
+static_assert(int64_t { max_err_centideg } * pid_i.raw_value() < std::numeric_limits<int32_t>::max() / 2);
+
 } // namespace
 
 #define ADC_SAMPLE_CYCLES 14 // 12.5 + 1.5, divider set to 1
@@ -136,8 +150,8 @@ InductionHeater::InductionHeater()
 
 uint16_t InductionHeater::pid_calculate_pwr_i(int32_t target_centideg, int32_t current_centideg) {
     // During TURBO/LIMITED, PID output is computed but overridden with fixed power.
-    int32_t err = target_centideg - current_centideg;
-    int32_t derr = last_centideg - current_centideg;
+    int32_t err = std::clamp(target_centideg - current_centideg, -max_err_centideg, max_err_centideg);
+    int32_t derr = std::clamp(last_centideg - current_centideg, -max_derr_centideg, max_derr_centideg);
     last_centideg = current_centideg;
 
     fpm::fixed_16_16 pwr = err * pid_p + derr * pid_d;

@@ -136,15 +136,16 @@ std::optional<Error> tls::connection(const char *connection_host, uint16_t conne
     mbedtls_ssl_conf_max_tls_version(&ssl_config, MBEDTLS_SSL_VERSION_TLS1_2);
     mbedtls_ssl_conf_min_tls_version(&ssl_config, MBEDTLS_SSL_VERSION_TLS1_2);
 #if HAS_TLS_PUBLIC_CA()
-    // The Prusa Connect server accepts 1 KiB records. With MBEDTLS_SSL_VARIABLE_BUFFER_LENGTH,
-    // the receive buffer then shrinks from 16 KiB to 1 KiB after the handshake.
+    // The Prusa Connect server accepts 1 KiB records. With the request, the receive buffer is for
+    // 1 KiB records from the start (a Prusa patch in ssl_tls.c, ssl_initial_in_buf_len()), not
+    // for 16 KiB. Without it, each handshake to Prusa Connect needs 15 KiB more heap.
     //
     // Do not ask other servers. mbedtls shrinks the buffer to the requested length also if the
     // server ignored the request (mbedtls_ssl_get_input_max_frag_len()). Go crypto/tls (Caddy)
     // ignores it and sends records of up to 16 KiB.
     //
-    // Not 512: the Prusa server then splits its Certificate message into two records. mbedtls
-    // joins the fragments, but the shrunk buffer gives less room for application records.
+    // Not 512: the input buffer is then for 512 B records from the start. The Certificate message
+    // of the Prusa server (966 B) does not fit for reassembly, and the handshake fails.
     static_assert(MBEDTLS_SSL_OUT_CONTENT_LEN >= 1024, "mbedtls_ssl_conf_max_frag_len refuses 1024");
     if (is_prusa_host(destination_host)) {
         if ((status = mbedtls_ssl_conf_max_frag_len(&ssl_config, MBEDTLS_SSL_MAX_FRAG_LEN_1024)) != 0) {

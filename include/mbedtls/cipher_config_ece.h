@@ -29,10 +29,11 @@
         // max_fragment_length extension and sends records of up to 16 KiB. Its Certificate
         // message for a Let's Encrypt chain is approximately 3.4 KiB in one record.
         #define MBEDTLS_SSL_IN_CONTENT_LEN 16384
-        // After the handshake, shrink the input buffer to the max_fragment_length that the client
-        // asked for (only from Prusa hosts). Without a request, the buffer stays at 16 KiB (a
-        // Prusa patch in mbedtls_ssl_get_input_max_frag_len()). Renegotiation is off, so the
-        // buffers do not grow again.
+        // A client that asks for a max_fragment_length (only Prusa hosts) gets an input buffer
+        // for that length from the start (a Prusa patch in ssl_tls.c). Without a request, the
+        // buffer stays at 16 KiB, also after the handshake (a Prusa patch in
+        // mbedtls_ssl_get_input_max_frag_len()). Renegotiation is off, so the buffers do not grow
+        // again.
         #define MBEDTLS_SSL_VARIABLE_BUFFER_LENGTH
         // mbedtls_ssl_conf_max_frag_len() accepts only lengths up to the output length.
         #define MBEDTLS_SSL_OUT_CONTENT_LEN 1024

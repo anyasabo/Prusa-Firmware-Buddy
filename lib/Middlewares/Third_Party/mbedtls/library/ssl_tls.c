@@ -333,6 +333,30 @@ static int resize_buffer(unsigned char **buffer, size_t len_new, size_t *len_old
     return 0;
 }
 
+/* Prusa: the input buffer length for a new handshake. A client that asks
+ * for a max_fragment_length gets a buffer for that length from the start,
+ * not a buffer for MBEDTLS_SSL_IN_CONTENT_LEN that shrinks only after the
+ * handshake. With a 16 KiB MBEDTLS_SSL_IN_CONTENT_LEN, this keeps 15 KiB of
+ * heap free during each handshake with a server that accepts the request.
+ * A server that ignores the request and sends a larger record fails the
+ * handshake (the record does not fit). After the handshake, the client
+ * uses the requested length anyway (mbedtls_ssl_get_input_max_frag_len()).
+ */
+static size_t ssl_initial_in_buf_len(const mbedtls_ssl_config *conf)
+{
+#if defined(MBEDTLS_SSL_MAX_FRAGMENT_LENGTH) && defined(MBEDTLS_SSL_CLI_C)
+    if (conf->endpoint == MBEDTLS_SSL_IS_CLIENT &&
+        conf->mfl_code != MBEDTLS_SSL_MAX_FRAG_LEN_NONE &&
+        ssl_mfl_code_to_length(conf->mfl_code) < MBEDTLS_SSL_IN_CONTENT_LEN) {
+        return MBEDTLS_SSL_IN_BUFFER_LEN - MBEDTLS_SSL_IN_CONTENT_LEN +
+               ssl_mfl_code_to_length(conf->mfl_code);
+    }
+#else
+    (void) conf;
+#endif
+    return MBEDTLS_SSL_IN_BUFFER_LEN;
+}
+
 static void handle_buffer_resizing(mbedtls_ssl_context *ssl, int downsizing,
                                    size_t in_buf_new_len,
                                    size_t out_buf_new_len)
@@ -1018,7 +1042,7 @@ int mbedtls_ssl_handshake_init(mbedtls_ssl_context *ssl)
 #if defined(MBEDTLS_SSL_VARIABLE_BUFFER_LENGTH)
     /* If the buffers are too small - reallocate */
 
-    handle_buffer_resizing(ssl, 0, MBEDTLS_SSL_IN_BUFFER_LEN,
+    handle_buffer_resizing(ssl, 0, ssl_initial_in_buf_len(ssl->conf),
                            MBEDTLS_SSL_OUT_BUFFER_LEN);
 #endif
 
@@ -1211,6 +1235,7 @@ int mbedtls_ssl_setup(mbedtls_ssl_context *ssl,
     ssl->out_buf = NULL;
 
 #if defined(MBEDTLS_SSL_VARIABLE_BUFFER_LENGTH)
+    in_buf_len = ssl_initial_in_buf_len(conf);
     ssl->in_buf_len = in_buf_len;
 #endif
     ssl->in_buf = mbedtls_calloc(1, in_buf_len);

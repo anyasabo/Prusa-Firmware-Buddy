@@ -50,6 +50,7 @@ components:
     patches:
       - include/mbedtls/ssl.h: size the ECDH premaster secret from PSA (upstream 1c7401f3f of the mbedtls-4.1 branch, after 4.1.2)
       - library/ssl_tls.c: a client without a configured max_fragment_length keeps MBEDTLS_SSL_IN_CONTENT_LEN after the handshake (MBEDTLS_SSL_VARIABLE_BUFFER_LENGTH)
+      - library/ssl_tls.c: a client with a configured max_fragment_length allocates the input buffer for that length at setup, not for MBEDTLS_SSL_IN_CONTENT_LEN (MBEDTLS_SSL_VARIABLE_BUFFER_LENGTH)
 
   lib/Middlewares/Third_Party/mbedtls/tf-psa-crypto:
     name: tf-psa-crypto

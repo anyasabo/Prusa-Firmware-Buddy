@@ -28,7 +28,7 @@ std::optional<std::array<uint16_t, 2>> BedFan::get_rpm() const {
 }
 
 void BedFan::record_metric() const {
-    METRIC_DEF(metric_bed_fan, "bed_fan", METRIC_VALUE_CUSTOM, 0, METRIC_DISABLED);
+    METRIC_DEF(metric_bed_fan, "bed_fan", METRIC_VALUE_CUSTOM, 0, METRIC_ENABLED);
     static RateLimiter<uint32_t> should_record(1000);
     if (!should_record.check(ticks_ms())) {
         return;

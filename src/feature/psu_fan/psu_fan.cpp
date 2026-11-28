@@ -28,7 +28,7 @@ std::optional<uint16_t> PsuFan::get_rpm() const {
 }
 
 void PsuFan::record_metric() const {
-    METRIC_DEF(metric_psu_fan, "psu_fan", METRIC_VALUE_CUSTOM, 0, METRIC_DISABLED);
+    METRIC_DEF(metric_psu_fan, "psu_fan", METRIC_VALUE_CUSTOM, 0, METRIC_ENABLED);
     static RateLimiter<uint32_t> should_record(1000);
     if (!should_record.check(ticks_ms())) {
         return;

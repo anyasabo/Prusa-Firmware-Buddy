@@ -5,8 +5,8 @@
 ;
 [subrepo]
 	remote = https://github.com/Mbed-TLS/mbedtls.git
-	branch = v2.28.10
-	commit = 2fc8413bfcb51354c8e679141b17b3f1a5942561
-	parent = a506ff197029a4ffce4dcc34200c2d50c7c6b206
+	branch = v4.1.2
+	commit = 8808d31cdffb1a2c82645a531a96a0f26dd3e8c3
+	parent = f4336b552f08ff0ebe2a3b723239e002b7709abd
 	method = merge
 	cmdver = 0.4.3

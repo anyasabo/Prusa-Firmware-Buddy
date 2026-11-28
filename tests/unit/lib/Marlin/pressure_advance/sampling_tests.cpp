@@ -22,7 +22,7 @@ TEST_CASE("The default smooth time samples each millisecond") {
 // M572 accepts W from 0 to 0.2 (M572.cpp). The step generator divides the print time by the
 // interval (pressure_advance_precalculate_parameters()), and it counts the samples in uint32_t
 // (pressure_advance_state_t::total_sample_idx).
-TEST_CASE("Each smooth time that M572 accepts gives a usable sampling interval", "[!shouldfail]") {
+TEST_CASE("Each smooth time that M572 accepts gives a usable sampling interval") {
     const float smooth_time = GENERATE(0.f, 1e-6f, 1e-5f, 1e-4f, 0.001f, 0.005f, 0.01f, 0.04f, 0.2f);
     CAPTURE(smooth_time);
     const int64_t interval_us = sampling_interval_us(smooth_time, filter_length);

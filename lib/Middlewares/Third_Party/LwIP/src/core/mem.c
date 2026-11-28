@@ -283,6 +283,11 @@ mem_malloc(mem_size_t size)
      * https://github.com/lwip-tcpip/lwip/blob/a33328d0ee94ad4d4656dcf80cc60b83cba941e2/src/core/mem.c#L841-L843
      * Rejected: a larger 1512 pool (20 bytes, but it fixes only the ARP copy, and the next large
      * size asserts again), and a size check in etharp_query() (one caller of many).
+     * Trade-off: the assert also caught a configuration error (a fixed-size request that grows
+     * above the largest pool). On the printer, LWIP_DEBUG is not defined and LWIP_STATS is 0, so
+     * this NULL gives no log and no counter: the feature that asked fails quietly. Fixed-size
+     * callers keep a static_assert against buddy/lwippools.h (src/connect/tls/tls.cpp,
+     * lib/WUI/mdns/mdns.c). Add one for a new fixed-size caller.
      * Test: tests/unit/lib/WUI/lwip_pools. */
     LWIP_DEBUGF(MEM_DEBUG | LWIP_DBG_LEVEL_SERIOUS, ("mem_malloc: no pool for %"MEM_SIZE_F" bytes\n", size));
     MEM_STATS_INC_LOCKED(err);

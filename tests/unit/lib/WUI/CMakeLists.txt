@@ -1,5 +1,6 @@
 add_subdirectory(nhttp)
 add_subdirectory(espif)
+add_subdirectory(lwip_pools)
 add_subdirectory(ooseq_limit)
 add_subdirectory(ooseq_tcp)
 add_subdirectory(upload_experiment)

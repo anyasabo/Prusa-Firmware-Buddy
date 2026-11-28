@@ -262,7 +262,19 @@ mem_malloc(mem_size_t size)
     }
   }
   if (poolnr > MEMP_POOL_LAST) {
-    LWIP_ASSERT("mem_malloc(): no pool is that big!", 0);
+    /* Prusa patch: return NULL, with no assert (upstream asserts here). The size of a request can
+     * depend on received packets, and on the printer an lwIP assert is a BSOD (src/buddy/lwip.cpp).
+     * Example: while an ARP request is pending, etharp_query() copies a queued IPv4 fragment of up
+     * to the MTU into one PBUF_RAM pbuf (1536 bytes with the headers on the printer). The largest
+     * pool of buddy/lwippools.h has 1512 bytes.
+     * https://github.com/lwip-tcpip/lwip/blob/a33328d0ee94ad4d4656dcf80cc60b83cba941e2/src/core/ipv4/etharp.c#L1041
+     * Each caller handles NULL, as for an empty pool, and the heap without pools also returns NULL
+     * for a size that is too large:
+     * https://github.com/lwip-tcpip/lwip/blob/a33328d0ee94ad4d4656dcf80cc60b83cba941e2/src/core/mem.c#L841-L843
+     * Rejected: a larger 1512 pool (20 bytes, but it fixes only the ARP copy, and the next large
+     * size asserts again), and a size check in etharp_query() (one caller of many).
+     * Test: tests/unit/lib/WUI/lwip_pools. */
+    LWIP_DEBUGF(MEM_DEBUG | LWIP_DBG_LEVEL_SERIOUS, ("mem_malloc: no pool for %"MEM_SIZE_F" bytes\n", size));
     MEM_STATS_INC_LOCKED(err);
     return NULL;
   }

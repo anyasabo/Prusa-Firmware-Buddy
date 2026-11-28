@@ -199,11 +199,28 @@ TEST_CASE("mem_malloc returns NULL for a size above the largest heap pool", "[lw
     const auto used_before = pools_used();
     const auto errors_before = lwip_stats.mem.err;
 
-    // 1512 bytes is the largest pool of include/buddy/lwippools.h. Not 0xffff: mem_malloc() adds
-    // the pool header to the 16-bit size, and the sum wraps. pbuf_alloc() checks that wrap itself.
+    // 1512 bytes is the largest pool of include/buddy/lwippools.h.
     CHECK(mem_malloc(1600) == nullptr);
     CHECK(mem_malloc(0xff00) == nullptr);
     CHECK(lwip_stats.mem.err == errors_before + 2);
+
+    // mem_malloc() adds the pool header to the 16-bit size. Near 0xffff, that sum wraps and must
+    // not select the smallest pool. pbuf_alloc() checks only its own sum (the pbuf struct and the
+    // data), so the sizes near 0xffff reach the sum in mem_malloc().
+    for (u32_t size = 0xff00; size <= 0xffff; size++) {
+        INFO("size " << size);
+        // Free a wrong result, so that the next sizes still find a free entry in the small pool.
+        void *mem = mem_malloc(static_cast<mem_size_t>(size));
+        CHECK(mem == nullptr);
+        if (mem != nullptr) {
+            mem_free(mem);
+        }
+        pbuf *p = pbuf_alloc(PBUF_RAW, static_cast<u16_t>(size), PBUF_RAM);
+        CHECK(p == nullptr);
+        if (p != nullptr) {
+            pbuf_free(p);
+        }
+    }
 
     void *largest = mem_malloc(1512);
     REQUIRE(largest != nullptr);

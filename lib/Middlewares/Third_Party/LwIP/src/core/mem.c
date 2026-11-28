@@ -242,6 +242,16 @@ mem_malloc(mem_size_t size)
   memp_t poolnr;
   mem_size_t required_size = size + LWIP_MEM_ALIGN_SIZE(sizeof(struct memp_malloc_helper));
 
+  /* Prusa patch: if the sum wraps (mem_size_t is u16_t), no pool is that big. Without this check,
+   * a size near 0xffff selects the smallest pool. pbuf_alloc() checks only its own sum, so for
+   * example pbuf_alloc(PBUF_RAW, 0xffec, PBUF_RAM) on the printer reaches this sum and wraps it to 0.
+   * Test: tests/unit/lib/WUI/lwip_pools. */
+  if (required_size < size) {
+    LWIP_DEBUGF(MEM_DEBUG | LWIP_DBG_LEVEL_SERIOUS, ("mem_malloc: no pool for %"MEM_SIZE_F" bytes\n", size));
+    MEM_STATS_INC_LOCKED(err);
+    return NULL;
+  }
+
   for (poolnr = MEMP_POOL_FIRST; poolnr <= MEMP_POOL_LAST; poolnr = (memp_t)(poolnr + 1)) {
     /* is this pool big enough to hold an element of the required size
        plus a struct memp_malloc_helper that saves the pool this element came from? */
@@ -265,8 +275,8 @@ mem_malloc(mem_size_t size)
     /* Prusa patch: return NULL, with no assert (upstream asserts here). The size of a request can
      * depend on received packets, and on the printer an lwIP assert is a BSOD (src/buddy/lwip.cpp).
      * Example: while an ARP request is pending, etharp_query() copies a queued IPv4 fragment of up
-     * to the MTU into one PBUF_RAM pbuf (1536 bytes with the headers on the printer). The largest
-     * pool of buddy/lwippools.h has 1512 bytes.
+     * to the MTU into one PBUF_RAM pbuf. On the printer, the pbuf needs 1532 bytes (plus the 4-byte
+     * pool header), and the largest pool of buddy/lwippools.h has 1512 bytes.
      * https://github.com/lwip-tcpip/lwip/blob/a33328d0ee94ad4d4656dcf80cc60b83cba941e2/src/core/ipv4/etharp.c#L1041
      * Each caller handles NULL, as for an empty pool, and the heap without pools also returns NULL
      * for a size that is too large:

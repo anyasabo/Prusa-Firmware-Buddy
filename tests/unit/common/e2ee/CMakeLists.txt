@@ -58,6 +58,8 @@ target_link_libraries(
 file(
   COPY ${CMAKE_CURRENT_SOURCE_DIR}/encrypted_text
        ${CMAKE_CURRENT_SOURCE_DIR}/20_bytes_encrypted_text
+       ${CMAKE_CURRENT_SOURCE_DIR}/printer_key_2_28.der
+       ${CMAKE_CURRENT_SOURCE_DIR}/printer_key_2_28_oaep.bin
        ${CMAKE_SOURCE_DIR}/tests/unit/common/gcode/reader/box_new_enc.bgcode
        ${CMAKE_SOURCE_DIR}/tests/unit/common/gcode/reader/box_new_enc_multiple.bgcode
   DESTINATION ${CMAKE_CURRENT_BINARY_DIR}

@@ -3,8 +3,9 @@
 // with the options of tests/fuzz/lwip_eth/buddy/lwipopts.h. Any host on the LAN (or on the Wi-Fi)
 // can send these frames.
 //
-// The first input byte selects the address mode: bit 0 set gives a static address (192.168.1.50/24,
-// as a printer with a static IP), else DHCP starts. The rest is a list of records:
+// The first input byte selects the address mode and the interface. If bit 0 is set, the netif has a
+// static address (192.168.1.50/24, as a printer with a static IP), else DHCP starts. If bit 1 is set,
+// the netif is the Wi-Fi interface, else it is the Ethernet interface. The rest is a list of records:
 // [ctl][len lo][len hi][len bytes]. The low 3 bits of ctl select what the harness puts in front:
 //   0: nothing (a full Ethernet frame)
 //   1: an Ethernet header with the ARP type (the bytes are the ARP packet, of any length)
@@ -14,13 +15,16 @@
 //      client looks at the options
 //   4: Ethernet, IPv4 and UDP headers from a host on the LAN to the mDNS group (port 5353)
 //   5 to 7: as 2, but to the broadcast MAC address
-// The harness cuts the record bytes, so that the frame with its headers has at most 1514 bytes.
+// The harness cuts the record bytes, so that the frame with its headers is not longer than the
+// longest frame of that interface: 1514 bytes on Ethernet, 10992 bytes on Wi-Fi.
 // Bits 4 to 6 of ctl advance the time by that count of 500 ms steps after the record, and the
 // timers run. At the end, the harness stops DHCP and mDNS, runs the timers for 60 s, removes the
 // netif, and clears the timeout list. In the default build, the pools come from malloc, so that
 // ASan can find a leaked pbuf, pool entry or timeout. The build with BUDDY_FUZZ_LWIP_POOLS
 // (fuzz_lwip_eth_input_pools) has the heap pools and the timeout count of the firmware, so that
-// the fuzzer reaches the paths for a full pool.
+// the fuzzer reaches the paths for a full pool. The seed wifi-static-icmp-max has a Wi-Fi frame of
+// the maximum length. Thus libFuzzer sets -max_len to its size, and the fuzzer makes frames of all
+// lengths.
 
 #include <lwip/acd.h>
 #include <lwip/dhcp.h>
@@ -46,10 +50,19 @@
 
 namespace {
 
-// The longest frame that the RX path of the firmware gives to lwIP: an untagged Ethernet frame with
-// a 1500-byte payload, without the FCS (the STM32 HAL removes it). lwIP drops VLAN-tagged frames
-// (ETHARP_SUPPORT_VLAN is 0).
-constexpr size_t MAX_FRAME_LEN = SIZEOF_ETH_HDR + 1500;
+// The longest frame that the Ethernet RX path of the firmware gives to lwIP: an untagged Ethernet
+// frame with a 1500-byte payload, without the FCS (the STM32 HAL removes it). lwIP drops VLAN-tagged
+// frames (ETHARP_SUPPORT_VLAN is 0).
+constexpr size_t ETH_MAX_FRAME_LEN = SIZEOF_ETH_HDR + 1500;
+// The longest frame that the Wi-Fi RX path of the firmware gives to lwIP. lib/WUI/espif.cpp reads a
+// 16-bit length from the ESP and does not compare it with the MTU. It calls pbuf_alloc_rx(), which
+// gives one pbuf in the ring of lib/WUI/pbuf_rx.cpp. On the printer (32-bit ARM), the ring has
+// 10 * (1024 + 4 + 20 + 4) + 500 = 11020 bytes. When the ring is empty, it has one free record of
+// 11020 bytes. One allocation uses a 4-byte record header, the 4-byte size prefix and the 20-byte
+// pbuf_custom. Thus the longest frame is 11020 - 28 = 10992 bytes. The rx_ring_cap of the upload
+// experiment is 0 by default, and a cap only makes this limit lower. The ESP firmware can have a
+// lower limit, but its source is not in this repository, so the harness does not use it.
+constexpr size_t WIFI_MAX_FRAME_LEN = 11020 - 4 - 4 - 20;
 constexpr u8_t OUR_MAC[ETH_HWADDR_LEN] = { 0x10, 0x9c, 0x70, 0x00, 0x00, 0x01 };
 constexpr u8_t PEER_MAC[ETH_HWADDR_LEN] = { 0x02, 0x00, 0x00, 0x00, 0x00, 0x02 };
 constexpr u8_t BROADCAST_MAC[ETH_HWADDR_LEN] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
@@ -135,8 +148,8 @@ size_t header_len(u8_t ctl) {
     }
 }
 
-void send_record(u8_t ctl, const u8_t *data, size_t len) {
-    u8_t frame[MAX_FRAME_LEN];
+void send_record(u8_t ctl, const u8_t *data, size_t len, size_t max_frame_len) {
+    u8_t frame[WIFI_MAX_FRAME_LEN];
     u8_t *at = frame;
     switch (ctl & 0x07) {
     case 0:
@@ -159,6 +172,10 @@ void send_record(u8_t ctl, const u8_t *data, size_t len) {
         at = put_eth(at, BROADCAST_MAC, ETHTYPE_IP);
         break;
     }
+    const size_t frame_len = static_cast<size_t>(at - frame) + len;
+    if (max_frame_len > sizeof(frame) || frame_len > max_frame_len) {
+        abort(); // header_len() or max_frame_len does not agree with the frame buffer
+    }
     std::memcpy(at, data, len);
     if ((ctl & 0x07) == 3) {
         // Make the client read the options: a reply with our xid and MAC, and the magic cookie.
@@ -178,10 +195,6 @@ void send_record(u8_t ctl, const u8_t *data, size_t len) {
             msg->cookie = PP_HTONL(DHCP_MAGIC_COOKIE);
         }
     }
-    const size_t frame_len = static_cast<size_t>(at - frame) + len;
-    if (frame_len > MAX_FRAME_LEN) {
-        abort(); // header_len() does not agree with the switch above
-    }
 
     // One custom pbuf for each frame, as the RX path of the firmware (lib/WUI/pbuf_rx.cpp) gives.
     // Its own malloc block, so that ASan finds a read past the frame.
@@ -199,7 +212,7 @@ void send_record(u8_t ctl, const u8_t *data, size_t len) {
     run_timers((ctl >> 4) & 0x07);
 }
 
-void setup(bool static_ip) {
+void setup(bool static_ip, bool wifi) {
     now_ms = 0;
     rand_state = 1;
     sys_timeouts_init();
@@ -215,6 +228,10 @@ void setup(bool static_ip) {
     }
     if (netif_add(&nif, &addr, &mask, &gw, nullptr, netif_init_fn, ethernet_input) == nullptr) {
         abort();
+    }
+    if (wifi) {
+        nif.name[0] = 'w'; // as espif_init() in lib/WUI/espif.cpp
+        nif.name[1] = 'l';
     }
     netif_set_default(&nif);
     netif_set_up(&nif);
@@ -259,7 +276,9 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
     if (size < 1) {
         return 0;
     }
-    setup(data[0] & 0x01);
+    const bool wifi = (data[0] & 0x02) != 0;
+    const size_t max_frame_len = wifi ? WIFI_MAX_FRAME_LEN : ETH_MAX_FRAME_LEN;
+    setup(data[0] & 0x01, wifi);
     data++;
     size--;
 
@@ -272,10 +291,10 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
             len = size;
         }
         // The record bytes and the headers in front of them make one frame.
-        if (len > MAX_FRAME_LEN - header_len(ctl)) {
-            len = MAX_FRAME_LEN - header_len(ctl);
+        if (len > max_frame_len - header_len(ctl)) {
+            len = max_frame_len - header_len(ctl);
         }
-        send_record(ctl, data, len);
+        send_record(ctl, data, len, max_frame_len);
         data += len;
         size -= len;
     }

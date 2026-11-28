@@ -97,7 +97,7 @@ TRIAGE: dict[str, list[Decision]] = {
         affected(
             ["CVE-2026-115492"],
             "Undefine MBEDTLS_AES_ROM_TABLES (the tables then use about 2.5 KB of RAM with MBEDTLS_AES_FEWER_TABLES), or move to hardware AES.",
-            f"MBEDTLS_AES_ROM_TABLES is on ({MBEDTLS_CRYPTO_CFG}), so the AES tables are read through the flash accelerator cache. No release fixes this: it is a configuration choice. The advisory says that short-lived TLS session keys are not at risk; the attacker needs the timing of many AES calls with one key."
+            f"MBEDTLS_AES_ROM_TABLES is on ({MBEDTLS_CRYPTO_CFG}), so the AES tables are read through the flash accelerator cache. No release fixes this: it is a configuration choice. The advisory says that short-lived TLS session keys are not at risk; the attacker needs the timing of many AES calls with one key. Keys that live longer: the AES-256 key of the global PSA random generator (CTR_DRBG), which is in RAM from boot and changes after each request of at most 1024 bytes (64 AES blocks); the key of one Connect transfer (AES-CTR, src/transfers/decrypt.cpp, iX); the key of one E2EE G-code file (AES-CBC)."
         ),
         not_affected(
             ["CVE-2026-116462"], NP,

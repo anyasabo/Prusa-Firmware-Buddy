@@ -1,6 +1,6 @@
 {
  "@context": "https://openvex.dev/ns/v0.2.0",
- "@id": "urn:uuid:5c4e1ca9-264a-5aec-9de0-672957c5f09d",
+ "@id": "urn:uuid:7b8f6511-0382-5f4e-b9b4-bb76daee90eb",
  "author": "Buddy SBOM triage (utils/sbom/gen_vex.py)",
  "timestamp": "2026-11-28T00:00:00Z",
  "version": 1,
@@ -614,7 +614,7 @@
    ],
    "status": "affected",
    "action_statement": "Undefine MBEDTLS_AES_ROM_TABLES (the tables then use about 2.5 KB of RAM with MBEDTLS_AES_FEWER_TABLES), or move to hardware AES.",
-   "status_notes": "MBEDTLS_AES_ROM_TABLES is on (include/mbedtls/crypto_config_ece.h), so the AES tables are read through the flash accelerator cache. No release fixes this: it is a configuration choice. The advisory says that short-lived TLS session keys are not at risk; the attacker needs the timing of many AES calls with one key."
+   "status_notes": "MBEDTLS_AES_ROM_TABLES is on (include/mbedtls/crypto_config_ece.h), so the AES tables are read through the flash accelerator cache. No release fixes this: it is a configuration choice. The advisory says that short-lived TLS session keys are not at risk; the attacker needs the timing of many AES calls with one key. Keys that live longer: the AES-256 key of the global PSA random generator (CTR_DRBG), which is in RAM from boot and changes after each request of at most 1024 bytes (64 AES blocks); the key of one Connect transfer (AES-CTR, src/transfers/decrypt.cpp, iX); the key of one E2EE G-code file (AES-CBC)."
   },
   {
    "vulnerability": {

@@ -1,9 +1,10 @@
 set(MBEDTLS_ROOT ${CMAKE_SOURCE_DIR}/lib/Middlewares/Third_Party/mbedtls)
 set(TF_PSA_CRYPTO_ROOT ${MBEDTLS_ROOT}/tf-psa-crypto)
 
-# The same source lists as the upstream CMake files (library/CMakeLists.txt and the CMakeLists.txt
-# of each tf-psa-crypto directory). The configuration turns off what the firmware does not use, and
-# --gc-sections removes the rest.
+# TF-PSA-Crypto: the same source lists as the CMakeLists.txt of each tf-psa-crypto directory. The
+# configuration turns off what the firmware does not use, and --gc-sections removes the rest.
+# mbedtls (library/): only the TLS client and X.509 files. The firmware has no TLS server, DTLS,
+# X.509 write, CSR or CRL code.
 file(
   GLOB
   TF_PSA_CRYPTO_SOURCES

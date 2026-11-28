@@ -26,9 +26,6 @@ Decryptor::Decryptor(const Block &key, const Block &nonce, size_t offset, size_t
         block_idx >>= 8;
     }
 
-    if (psa_crypto_init() != PSA_SUCCESS) {
-        return;
-    }
     // The key is in the PSA key store only during the setup. The operation keeps its own copy.
     psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
     psa_set_key_type(&attributes, PSA_KEY_TYPE_AES);

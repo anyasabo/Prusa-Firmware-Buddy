@@ -85,9 +85,6 @@ Pk::~Pk() {
 }
 
 bool public_key_from_private_der(std::span<const uint8_t> private_key_der, Pk &public_key) {
-    if (psa_crypto_init() != PSA_SUCCESS) {
-        return false;
-    }
     psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
     psa_set_key_type(&attributes, PSA_KEY_TYPE_RSA_KEY_PAIR);
     mbedtls_svc_key_id_t key_id;
@@ -109,9 +106,6 @@ void generate_key(AsyncJobExecutionControl &control, bool &result) {
 
     size_t export_size = 0;
     {
-        if (psa_crypto_init() != PSA_SUCCESS) {
-            return;
-        }
         // The public exponent is 65537, the default of PSA.
         psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
         psa_set_key_type(&attributes, PSA_KEY_TYPE_RSA_KEY_PAIR);

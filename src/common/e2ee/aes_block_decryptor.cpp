@@ -8,9 +8,6 @@ AesBlockDecryptor::~AesBlockDecryptor() {
 
 bool AesBlockDecryptor::set_key(const uint8_t *key, size_t key_size) {
     psa_cipher_abort(&operation);
-    if (psa_crypto_init() != PSA_SUCCESS) {
-        return false;
-    }
 
     psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
     psa_set_key_type(&attributes, PSA_KEY_TYPE_AES);

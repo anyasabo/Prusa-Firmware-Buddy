@@ -28,6 +28,8 @@ include_directories(${CMAKE_SOURCE_DIR}/tests/stubs/global)
 
 # The platform callbacks of mbedtls (entropy, gmtime_r), which the firmware has in src/common.
 target_sources(mbedTLS PRIVATE ${CMAKE_SOURCE_DIR}/tests/stubs/mbedtls_platform.c)
+# The configuration selects MBEDTLS_THREADING_PTHREAD for the unit tests.
+target_compile_definitions(mbedTLS PRIVATE UNITTESTS)
 
 # include catch_discover_tests function from Catch2
 include(${Catch2_SOURCE_DIR}/extras/Catch.cmake)

@@ -31,6 +31,12 @@ bool self_hash_get(uint32_t salt, uint8_t output[32]) {
 
 #else /* HASH_ALGOSELECTION_SHA256 */
 
+    // The puppies do not call psa_crypto_init(). It would seed a random generator that they do
+    // not need. A hash operation works without it: psa_hash_setup() and the other psa_hash_*()
+    // functions do not check the init in TF-PSA-Crypto 1.1.2 (no GUARD_MODULE_INITIALIZED),
+    // https://github.com/Mbed-TLS/TF-PSA-Crypto/blob/6315e1554bc28fddeb1d8ef7646fc06a5da6aa8e/core/psa_crypto.c#L2231-L2259
+    // and the hash has no global state. If a later version checks the init, the call fails
+    // (PSA_ERROR_BAD_STATE) and this function returns false.
     psa_hash_operation_t ctx = PSA_HASH_OPERATION_INIT;
     size_t hash_len;
     ret = psa_hash_setup(&ctx, PSA_ALG_SHA_256) == PSA_SUCCESS

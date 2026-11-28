@@ -78,6 +78,21 @@
 // The entropy accumulator uses SHA-256 and not SHA-512, which the firmware does not build.
 #define MBEDTLS_PSA_CRYPTO_RNG_HASH PSA_ALG_SHA_256
 
+// Thread safety of the global PSA state (the random generator, the key store). The firmware calls
+// psa_crypto_init() once at boot, before the tasks start (crypto_init() in
+// src/common/mbedtls_platform.cpp). Without E2EE, only the Connect task uses keys and the random
+// generator, and the hash operations have no global state. With E2EE, the G-code check task and the
+// key generation job use keys too.
+#if HAS_E2EE_SUPPORT()
+    #define MBEDTLS_THREADING_C
+    #ifdef UNITTESTS
+        #define MBEDTLS_THREADING_PTHREAD
+    #else
+        // FreeRTOS mutexes (threading_alt.h).
+        #define MBEDTLS_THREADING_ALT
+    #endif
+#endif
+
 /* Formats and other modules */
 
 #if BOARD_IS_MASTER_BOARD()

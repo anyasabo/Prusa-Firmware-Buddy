@@ -53,3 +53,10 @@ target_compile_definitions(
 
 # The configuration includes <option/has_e2ee_support.h>.
 target_include_directories(mbedTLS PUBLIC ${CMAKE_BINARY_DIR}/include)
+
+# MBEDTLS_THREADING_ALT (E2EE builds): threading_alt.h is in include/mbedtls and uses FreeRTOS. The
+# unit tests use MBEDTLS_THREADING_PTHREAD.
+if(HAS_E2EE_SUPPORT AND CMAKE_CROSSCOMPILING)
+  target_include_directories(mbedTLS PUBLIC ${CMAKE_SOURCE_DIR}/include/mbedtls)
+  target_link_libraries(mbedTLS PUBLIC FreeRTOS::FreeRTOS)
+endif()

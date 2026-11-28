@@ -82,6 +82,7 @@
 #include <freertos/timing.hpp>
 #include <heap.h>
 #include <heap.hpp>
+#include <mbedtls_platform.hpp>
 #include <fanctl.hpp>
 #include <feature/filament_sensor/filament_sensors_handler.hpp>
 #include <sensor_data.hpp>
@@ -447,6 +448,7 @@ extern "C" void main_cpp(void) {
         if (!running_in_tester_mode() && config_store().connect_enabled.get()) {
             // Needed for SSL random data
             hw_rng_init();
+            crypto_init();
 
     #if HAS_ESP()
             uart_init_esp();
@@ -510,6 +512,8 @@ extern "C" void main_cpp(void) {
 #endif
 
     hw_rng_init();
+    // Before the tasks that use PSA crypto (Connect, network, G-code checks) start.
+    crypto_init();
 
 #if HAS_ESP()
     // ESP flashing can start fairly early in the boot process.

@@ -11,7 +11,6 @@
 #include <common/http/proxy.hpp>
 #include <raii/deleter.hpp>
 
-#include <psa/crypto.h>
 #include <bsod/bsod.h>
 
 using http::Error;
@@ -75,13 +74,6 @@ std::optional<Error> tls::connection(const char *connection_host, uint16_t conne
     //
     // (for example, prevents rolling texts from rolling).
     buddy::ConserveCpu::Guard request_cpu_limiting;
-
-    // TLS uses the random generator of PSA. The first call seeds it from the hardware RNG. Later
-    // calls do nothing.
-    if (const psa_status_t psa_status = psa_crypto_init(); psa_status != PSA_SUCCESS) {
-        log_error(connect, "PSA init failed: %d", static_cast<int>(psa_status));
-        return psa_status == PSA_ERROR_INSUFFICIENT_MEMORY ? Error::Memory : Error::InternalError;
-    }
 
     unique_ptr<void, FreeDeleter> der_buffer;
     if (custom_cert) {

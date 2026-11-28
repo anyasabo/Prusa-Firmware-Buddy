@@ -124,9 +124,6 @@ bool rsa_sha256_sign_verify(mbedtls_pk_context &pk, const uint8_t *message, size
 }
 
 bool rsa_oaep_decrypt(std::span<const uint8_t> private_key_der, const uint8_t *encrypted_msg, size_t msg_size, uint8_t *output, size_t out_size, size_t &decrypted_size) {
-    if (psa_crypto_init() != PSA_SUCCESS) {
-        return false;
-    }
     // The key is in the PSA key store only for this call. Import fails for a key that is not RSA.
     psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
     psa_set_key_type(&attributes, PSA_KEY_TYPE_RSA_KEY_PAIR);
@@ -232,8 +229,7 @@ const char *read_and_verify_identity_block(FILE *file, const BlockHeader &block_
         return identity_name_too_long;
     }
 
-    // mbedtls 4 parses keys with PSA.
-    if (psa_crypto_init() != PSA_SUCCESS || mbedtls_pk_parse_public_key(&info.identity_pk->pk, key_ptr, key_len) != 0) {
+    if (mbedtls_pk_parse_public_key(&info.identity_pk->pk, key_ptr, key_len) != 0) {
         return identity_parsing_error;
     }
 

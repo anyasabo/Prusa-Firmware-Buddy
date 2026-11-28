@@ -16,9 +16,6 @@ namespace e2ee {
 HMAC::HMAC(const uint8_t *sign_key, size_t key_len) {
     // The key is in the PSA key store only during the setup. The operation keeps its own copy.
     // If the setup fails, the operation stays inactive and finish() fails.
-    if (psa_crypto_init() != PSA_SUCCESS) {
-        return;
-    }
     psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
     psa_set_key_type(&attributes, PSA_KEY_TYPE_HMAC);
     psa_set_key_usage_flags(&attributes, PSA_KEY_USAGE_SIGN_MESSAGE);

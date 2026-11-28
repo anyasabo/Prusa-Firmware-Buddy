@@ -378,6 +378,17 @@ if(NOT WEBSOCKET)
   target_sources(connect_registration_tests PRIVATE ${CMAKE_SOURCE_DIR}/src/transfers/decrypt.cpp)
 endif()
 
+# A separate binary: it needs only the trust store and mbedtls.
+add_executable(
+  connect_trust_store_tests ${CMAKE_SOURCE_DIR}/src/connect/tls/trust_store.cpp trust_store.cpp
+                            trust_store_missing_functions.c
+  )
+target_include_directories(
+  connect_trust_store_tests PRIVATE . ${CMAKE_BINARY_DIR}/include ${CMAKE_SOURCE_DIR}/src/connect
+  )
+target_link_libraries(connect_trust_store_tests mbedTLS)
+
 add_catch_test(connect_tests)
+add_catch_test(connect_trust_store_tests)
 add_catch_test(connect_planner_tests)
 add_catch_test(connect_registration_tests)

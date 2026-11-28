@@ -3,6 +3,7 @@
 // The cryptography is configured in crypto_config_ece.h (TF_PSA_CRYPTO_CONFIG_FILE).
 
 #include <option/board_is_master_board.h>
+#include <option/has_tls_public_ca.h>
 
 #define MBEDTLS_CONFIG_VERSION 0x04000000
 
@@ -23,8 +24,22 @@
     // The firmware does not print certificates. This removes the OID descriptions from flash.
     #define MBEDTLS_X509_REMOVE_INFO
 
-    #define MBEDTLS_SSL_OUT_CONTENT_LEN 512
-    #define MBEDTLS_SSL_IN_CONTENT_LEN  1024
+    #if HAS_TLS_PUBLIC_CA()
+        // The client cannot make a server send small records. Go crypto/tls (Caddy) ignores the
+        // max_fragment_length extension and sends records of up to 16 KiB. Its Certificate
+        // message for a Let's Encrypt chain is approximately 3.4 KiB in one record.
+        #define MBEDTLS_SSL_IN_CONTENT_LEN 16384
+        // After the handshake, shrink the input buffer to the max_fragment_length that the client
+        // asked for (only from Prusa hosts). Without a request, the buffer stays at 16 KiB (a
+        // Prusa patch in mbedtls_ssl_get_input_max_frag_len()). Renegotiation is off, so the
+        // buffers do not grow again.
+        #define MBEDTLS_SSL_VARIABLE_BUFFER_LENGTH
+        // mbedtls_ssl_conf_max_frag_len() accepts only lengths up to the output length.
+        #define MBEDTLS_SSL_OUT_CONTENT_LEN 1024
+    #else
+        #define MBEDTLS_SSL_OUT_CONTENT_LEN 512
+        #define MBEDTLS_SSL_IN_CONTENT_LEN  1024
+    #endif
     // Tell the server we don't want big fragments (relates to MBEDTLS_SSL_OUT_CONTENT_LEN)
     #define MBEDTLS_SSL_MAX_FRAGMENT_LENGTH
 #endif

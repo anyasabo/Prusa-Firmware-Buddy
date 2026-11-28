@@ -7,6 +7,7 @@
 
 #include <option/board_is_master_board.h>
 #include <option/has_e2ee_support.h>
+#include <option/has_tls_public_ca.h>
 
 #define TF_PSA_CRYPTO_CONFIG_VERSION 0x01000000
 
@@ -43,6 +44,22 @@
     #define PSA_WANT_ALG_CTR 1
 #endif
 
+#if HAS_TLS_PUBLIC_CA()
+    // Let's Encrypt signs its ECDSA intermediates and certificates with P-384 keys and SHA-384.
+    // p256-m does only P-256, so P-384 needs the built-in ECP code. TF-PSA-Crypto 1.1.2 does not
+    // allow a driver for some curves and the built-in code for the others together with PK
+    // (core/tf_psa_crypto_check_config.h, docs/driver-only-builds.md: "there are known issues in
+    // PK, and X.509 and TLS are untested"). Thus the built-in code does P-256 too, and p256-m is
+    // off (below).
+    #define PSA_WANT_ECC_SECP_R1_384 1
+    #define PSA_WANT_ALG_SHA_384     1
+    #define MBEDTLS_SHA512_SMALLER
+    #define MBEDTLS_ECP_NIST_OPTIM
+    #define MBEDTLS_ECP_WINDOW_SIZE       2
+    #define MBEDTLS_ECP_FIXED_POINT_OPTIM 0
+    #define MBEDTLS_MPI_WINDOW_SIZE       1
+#endif
+
 #if HAS_E2EE_SUPPORT()
     // End-to-end encrypted G-code: RSA-2048 printer key, RSA-PSS signatures,
     // RSA-OAEP key blocks, AES-CBC (on top of ECB) and HMAC-SHA256 of the G-code blocks.
@@ -75,7 +92,8 @@
 // The random generator is CTR_DRBG, seeded from the hardware RNG.
 #define MBEDTLS_CTR_DRBG_C
 #define MBEDTLS_PSA_DRIVER_GET_ENTROPY
-// The entropy accumulator uses SHA-256 and not SHA-512, which the firmware does not build.
+// The entropy accumulator uses SHA-256. SHA-512 is in the build only with HAS_TLS_PUBLIC_CA
+// (for SHA-384).
 #define MBEDTLS_PSA_CRYPTO_RNG_HASH PSA_ALG_SHA_256
 
 // Thread safety of the global PSA state (the random generator, the key store). The firmware calls
@@ -107,8 +125,8 @@
 /* Implementation choices */
 
 // p256-m: ECDH, ECDSA and key generation on P-256 in less than 3 KB of code
-// (its README). It replaces the generic bignum and ECP code.
-#if BOARD_IS_MASTER_BOARD()
+// (its README). It replaces the generic bignum and ECP code. Not with P-384 (HAS_TLS_PUBLIC_CA).
+#if BOARD_IS_MASTER_BOARD() && !HAS_TLS_PUBLIC_CA()
     #define MBEDTLS_PSA_P256M_DRIVER_ENABLED
 #endif
 #define MBEDTLS_HAVE_ASM

@@ -1,6 +1,6 @@
 {
  "@context": "https://openvex.dev/ns/v0.2.0",
- "@id": "urn:uuid:7b8f6511-0382-5f4e-b9b4-bb76daee90eb",
+ "@id": "urn:uuid:c26ffe05-41ba-5ae3-b2cd-34d0d48bc69b",
  "author": "Buddy SBOM triage (utils/sbom/gen_vex.py)",
  "timestamp": "2026-11-28T00:00:00Z",
  "version": 1,
@@ -770,7 +770,7 @@
    ],
    "status": "not_affected",
    "justification": "vulnerable_code_not_present",
-   "impact_statement": "p256-m (the P-256 driver of the firmware): fixed in TF-PSA-Crypto 1.1.2."
+   "impact_statement": "p256-m (the P-256 driver of the firmware without HAS_TLS_PUBLIC_CA): fixed in TF-PSA-Crypto 1.1.2."
   },
   {
    "vulnerability": {

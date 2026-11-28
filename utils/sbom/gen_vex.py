@@ -115,7 +115,7 @@ TRIAGE: dict[str, list[Decision]] = {
         ], NP, "Fixed in TF-PSA-Crypto 1.1.2."),
         not_affected(
             ["CVE-2026-93845"], NP,
-            "p256-m (the P-256 driver of the firmware): fixed in TF-PSA-Crypto 1.1.2."
+            "p256-m (the P-256 driver of the firmware without HAS_TLS_PUBLIC_CA): fixed in TF-PSA-Crypto 1.1.2."
         ),
         not_affected(
             ["CVE-2025-66442"], NP,

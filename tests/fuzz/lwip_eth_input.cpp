@@ -14,6 +14,7 @@
 //      client looks at the options
 //   4: Ethernet, IPv4 and UDP headers from a host on the LAN to the mDNS group (port 5353)
 //   5 to 7: as 2, but to the broadcast MAC address
+// The harness cuts the record bytes, so that the frame with its headers has at most 1514 bytes.
 // Bits 4 to 6 of ctl advance the time by that count of 500 ms steps after the record, and the
 // timers run. At the end, the harness stops DHCP and mDNS, runs the timers for 60 s, removes the
 // netif, and clears the timeout list. In the default build, the pools come from malloc, so that
@@ -45,7 +46,10 @@
 
 namespace {
 
-constexpr size_t MAX_FRAME_LEN = 1514;
+// The longest frame that the RX path of the firmware gives to lwIP: an untagged Ethernet frame with
+// a 1500-byte payload, without the FCS (the STM32 HAL removes it). lwIP drops VLAN-tagged frames
+// (ETHARP_SUPPORT_VLAN is 0).
+constexpr size_t MAX_FRAME_LEN = SIZEOF_ETH_HDR + 1500;
 constexpr u8_t OUR_MAC[ETH_HWADDR_LEN] = { 0x10, 0x9c, 0x70, 0x00, 0x00, 0x01 };
 constexpr u8_t PEER_MAC[ETH_HWADDR_LEN] = { 0x02, 0x00, 0x00, 0x00, 0x00, 0x02 };
 constexpr u8_t BROADCAST_MAC[ETH_HWADDR_LEN] = { 0xff, 0xff, 0xff, 0xff, 0xff, 0xff };
@@ -118,8 +122,21 @@ u8_t *put_ip_udp(u8_t *at, u32_t src, u32_t dst, u16_t sport, u16_t dport, size_
     return at + IP_HLEN + UDP_HLEN;
 }
 
+// The length of the headers that send_record() puts in front of the record bytes.
+size_t header_len(u8_t ctl) {
+    switch (ctl & 0x07) {
+    case 0:
+        return 0;
+    case 3:
+    case 4:
+        return SIZEOF_ETH_HDR + IP_HLEN + UDP_HLEN;
+    default:
+        return SIZEOF_ETH_HDR;
+    }
+}
+
 void send_record(u8_t ctl, const u8_t *data, size_t len) {
-    u8_t frame[MAX_FRAME_LEN + SIZEOF_ETH_HDR + IP_HLEN + UDP_HLEN];
+    u8_t frame[MAX_FRAME_LEN];
     u8_t *at = frame;
     switch (ctl & 0x07) {
     case 0:
@@ -162,6 +179,9 @@ void send_record(u8_t ctl, const u8_t *data, size_t len) {
         }
     }
     const size_t frame_len = static_cast<size_t>(at - frame) + len;
+    if (frame_len > MAX_FRAME_LEN) {
+        abort(); // header_len() does not agree with the switch above
+    }
 
     // One custom pbuf for each frame, as the RX path of the firmware (lib/WUI/pbuf_rx.cpp) gives.
     // Its own malloc block, so that ASan finds a read past the frame.
@@ -251,8 +271,9 @@ extern "C" int LLVMFuzzerTestOneInput(const uint8_t *data, size_t size) {
         if (len > size) {
             len = size;
         }
-        if (len > MAX_FRAME_LEN) {
-            len = MAX_FRAME_LEN;
+        // The record bytes and the headers in front of them make one frame.
+        if (len > MAX_FRAME_LEN - header_len(ctl)) {
+            len = MAX_FRAME_LEN - header_len(ctl);
         }
         send_record(ctl, data, len);
         data += len;

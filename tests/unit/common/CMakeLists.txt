@@ -179,3 +179,14 @@ target_include_directories(
          ${CMAKE_SOURCE_DIR}/src/lang ${CMAKE_SOURCE_DIR}/src/module/utils/buddy_utils
   )
 add_catch_test(encoded_filament_tests)
+
+add_executable(
+  digest_tests ${CMAKE_CURRENT_SOURCE_DIR}/digest_tests.cpp
+               ${CMAKE_SOURCE_DIR}/src/buddy/digest.cpp
+  )
+target_include_directories(
+  digest_tests PRIVATE ${CMAKE_SOURCE_DIR}/include ${CMAKE_SOURCE_DIR}/src/common
+                       ${CMAKE_SOURCE_DIR}/tests/stubs
+  )
+target_link_libraries(digest_tests mbedTLS logging-mock)
+add_catch_test(digest_tests)

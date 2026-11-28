@@ -23,6 +23,8 @@ add_executable(
   missing_functions.c
   decryptor.cpp
   identity_block.cpp
+  key_tests.cpp
+  generate_key_helper.cpp
   )
 target_include_directories(
   decryptor_tests

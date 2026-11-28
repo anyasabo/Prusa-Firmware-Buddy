@@ -27,7 +27,8 @@ std::vector<uint8_t> read_whole_file(const char *path) {
 } // namespace
 
 // The printer key: generate_key() writes a PKCS#1 RSAPrivateKey DER file. A G-code producer
-// encrypts with the public key, and the printer decrypts with the file.
+// encrypts with the public key, and the printer decrypts with the file. One test case: the key
+// file has a fixed path, and ctest runs test cases in parallel.
 TEST_CASE("e2ee printer key round trip") {
     remove(e2ee::private_key_path);
 
@@ -79,10 +80,8 @@ TEST_CASE("e2ee printer key round trip") {
     // A changed byte fails the OAEP check.
     encrypted[100] ^= 1;
     REQUIRE_FALSE(e2ee::rsa_oaep_decrypt(private_der, encrypted.data(), encrypted_len, decrypted.data(), decrypted.size(), decrypted_len));
-}
 
-TEST_CASE("e2ee key generation stops when the job is discarded") {
-    remove(e2ee::private_key_path);
+    // A discarded job does not write the file.
     REQUIRE_FALSE(generate_key_for_test(true));
     FILE *file = fopen(e2ee::private_key_path, "rb");
     REQUIRE(file == nullptr);

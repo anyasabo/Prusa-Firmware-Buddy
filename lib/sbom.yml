@@ -63,7 +63,8 @@ components:
     license: Apache-2.0 OR GPL-2.0-or-later
     note: >-
       The cryptography library of mbedtls 4 (the submodule of the v4.1.2 tag), with the p256-m
-      driver that the firmware uses for P-256. NVD has no CPE for it yet. Its advisories are in
+      driver that the firmware uses for P-256 on printers without HAS_TLS_PUBLIC_CA. NVD has no
+      CPE for it yet. Its advisories are in
       Mbed-TLS/mbedtls-docs; utils/sbom/sbom_feeds.py mbedtls-advisories checks them.
 
   lib/Middlewares/Third_Party/LwIP:

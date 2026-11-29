@@ -113,7 +113,7 @@ TEST_CASE("The value accessors convert as the handlers expect") {
     }
 }
 
-TEST_CASE("A zero value directly before X is not read as a hexadecimal number", "[!shouldfail]") {
+TEST_CASE("A zero value directly before X is not read as a hexadecimal number") {
     // The media prefetch (compact_gcode()) removes the spaces of each G line of a file that the
     // printer prints from storage, also of a plain-text file. The MeatPack encoder of binary G-code
     // removes them too. Thus "G1 Z0 X50" comes as "G1Z0X50". strtof() reads "0X50" as the
@@ -138,7 +138,7 @@ TEST_CASE("A zero value directly before X is not read as a hexadecimal number", 
     }
 }
 
-TEST_CASE("A line of a file goes through the prefetch compaction and the parser", "[!shouldfail]") {
+TEST_CASE("A line of a file goes through the prefetch compaction and the parser") {
     char text[] = "G1 Z0 X50 ; travel";
     media_prefetch::compact_gcode(text);
     REQUIRE(std::string_view(text) == "G1Z0X50");

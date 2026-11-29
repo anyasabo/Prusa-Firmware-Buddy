@@ -16,7 +16,7 @@ void buddy_prof_switched_out(void *tcb);
 /// Cycles of the phase stepping interrupt (wraps; the ISR adds to it).
 extern volatile uint32_t buddy_phstep_isr_cycles;
 
-/// Minimum GUI sleep in ms when nothing waits to redraw (1 = stock, up to 10). M9959 sets it.
+/// The GUI idle sleep mode: 1 = the stock sleep, 10 = gui_sleep_ms() (the upstream PR). M9959 G sets it.
 extern volatile uint32_t buddy_gui_delay_min;
 
 /// Phase stepping rest fast path: 0 = stock (off), 1 = on. M9959 P sets it.

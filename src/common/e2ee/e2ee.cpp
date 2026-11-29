@@ -126,7 +126,8 @@ bool rsa_sha256_sign_verify(mbedtls_pk_context &pk, const uint8_t *message, size
 bool rsa_oaep_decrypt(std::span<const uint8_t> private_key_der, const uint8_t *encrypted_msg, size_t msg_size, uint8_t *output, size_t out_size, size_t &decrypted_size) {
     // The key is in the PSA key store only for this call. Import fails for a key that is not RSA.
     // The key slot keeps a copy of the private key on the heap until psa_destroy_key(). The crash
-    // dump protection (crash_dump::ManualSecret) covers only the DER buffer of the caller.
+    // dump protection (crash_dump::privacy_protection, in PrinterPrivateKey) covers only the DER buffer
+    // of the caller.
     psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
     psa_set_key_type(&attributes, PSA_KEY_TYPE_RSA_KEY_PAIR);
     psa_set_key_usage_flags(&attributes, PSA_KEY_USAGE_DECRYPT);

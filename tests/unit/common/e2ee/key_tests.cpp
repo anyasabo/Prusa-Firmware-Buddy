@@ -7,6 +7,7 @@
 
 #include <array>
 #include <cstdio>
+#include <string_view>
 #include <vector>
 
 namespace {
@@ -85,4 +86,36 @@ TEST_CASE("e2ee printer key round trip") {
     REQUIRE_FALSE(generate_key_for_test(true));
     FILE *file = fopen(e2ee::private_key_path, "rb");
     REQUIRE(file == nullptr);
+}
+
+// A printer key file from a printer with mbedtls 2.28 must work after the update to 4.x. The
+// fixture printer_key_2_28.der is a 2048-bit key that the code of generate_key() with mbedtls
+// 2.28.10 wrote (mbedtls_pk_write_key_der(), PKCS#1 RSAPrivateKey DER). printer_key_2_28_oaep.bin
+// is the message below, encrypted with RSA-OAEP (SHA-256, MGF1 SHA-256) by openssl pkeyutl. The
+// expected hash is the result of get_key_hash_string() with mbedtls 2.28.10 (SHA-256 of
+// mbedtls_pk_write_pubkey_der()). The tool that made the fixtures: kat228.c in the notes of this
+// update.
+TEST_CASE("e2ee printer key from mbedtls 2.28") {
+    const std::vector<uint8_t> private_der = read_whole_file("./printer_key_2_28.der");
+    REQUIRE(private_der.size() == 1192);
+
+    e2ee::Pk public_key;
+    REQUIRE(e2ee::public_key_from_private_der(private_der, public_key));
+    REQUIRE(mbedtls_pk_get_bitlen(&public_key.pk) == 2048);
+
+    char hash[e2ee::KEY_HASH_STR_BUFFER_LEN];
+    e2ee::get_key_hash_string(hash, sizeof hash, &public_key);
+    REQUIRE(std::string_view(hash) == "22653d2538c5a9264dc310373702483503a58b0a946c35fbb091960fe853e403");
+
+    const std::vector<uint8_t> encrypted = read_whole_file("./printer_key_2_28_oaep.bin");
+    REQUIRE(encrypted.size() == 256);
+    const std::array<uint8_t, 32> message = {
+        0x03, 0x0b, 0xcb, 0x73, 0xf2, 0xcb, 0xab, 0xd1, 0xc7, 0x78, 0x94, 0x1b, 0xd0, 0x68, 0x3d, 0x57,
+        0x1d, 0xd2, 0x35, 0xd0, 0xc9, 0x4c, 0x43, 0xa5, 0x1a, 0x29, 0xd2, 0xf8, 0x17, 0x41, 0x28, 0xf6
+    };
+    std::array<uint8_t, 256> decrypted;
+    size_t decrypted_len = 0;
+    REQUIRE(e2ee::rsa_oaep_decrypt(private_der, encrypted.data(), encrypted.size(), decrypted.data(), decrypted.size(), decrypted_len));
+    REQUIRE(decrypted_len == message.size());
+    REQUIRE(std::equal(message.begin(), message.end(), decrypted.begin()));
 }

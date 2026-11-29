@@ -247,3 +247,9 @@ set_source_files_properties(
 # inih with the firmware configuration (lib/AddInih.cmake). The printer parses
 # prusa_printer_settings.ini from the USB drive with it (network, Wi-Fi and Prusa Connect settings).
 buddy_add_fuzzer(inih SOURCES inih.cpp LIBS inih::inih)
+# littlefs with the firmware geometry (/system on the W25X NOR flash, /internal on the MT29F NAND
+# flash): random operations and a power loss at a random write, compared with a model.
+buddy_add_fuzzer(
+  littlefs_ops SOURCES littlefs_ops.c INCLUDES
+  ${CMAKE_SOURCE_DIR}/lib/Middlewares/Third_Party/littlefs
+  )

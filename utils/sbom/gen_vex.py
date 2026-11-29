@@ -435,7 +435,7 @@ TRIAGE: dict[str, list[Decision]] = {
     "lib/inih": [
         not_affected(
             ["CVE-2025-71450"], NP,
-            "The abyss[] overlong-line discard loop (fixed in r63) does not exist in Buddy's r46-based ini.c."
+            "Fixed in r63 (8e06f6b checks abyss_len before it reads abyss[abyss_len - 1])."
         ),
     ],
 }

@@ -244,3 +244,6 @@ target_compile_definitions(fuzz_lwip_eth_input_pools PRIVATE BUDDY_FUZZ_LWIP_POO
 set_source_files_properties(
   ${CMAKE_SOURCE_DIR}/lib/WUI/mdns/mdns.c PROPERTIES COMPILE_OPTIONS "-Dstatic_assert(...)="
   )
+# inih with the firmware configuration (lib/AddInih.cmake). The printer parses
+# prusa_printer_settings.ini from the USB drive with it (network, Wi-Fi and Prusa Connect settings).
+buddy_add_fuzzer(inih SOURCES inih.cpp LIBS inih::inih)

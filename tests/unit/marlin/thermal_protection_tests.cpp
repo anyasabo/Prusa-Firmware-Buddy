@@ -236,7 +236,7 @@ float retarget_interval_s(const Config &c) {
 
 } // namespace
 
-TEST_CASE("thermal protection: a thermistor out of the heater, and targets that change often", "[thermal][!shouldfail]") {
+TEST_CASE("thermal protection: a thermistor out of the heater, and targets that change often", "[thermal]") {
     const Config c = GENERATE(core_one_l_hotend, mini_hotend, mk4_hotend, mk4_bed, core_one_bed);
     // The reading stays at room temperature while the heater is on.
     const float delta = GENERATE(0.0f, 1.0f, 40.0f);
@@ -249,7 +249,7 @@ TEST_CASE("thermal protection: a thermistor out of the heater, and targets that 
     CHECK(*fired <= c.watch_period_s + retarget_interval_s(c) + 1);
 }
 
-TEST_CASE("thermal protection: the thermistor falls out at the target, and targets that change often", "[thermal][!shouldfail]") {
+TEST_CASE("thermal protection: the thermistor falls out at the target, and targets that change often", "[thermal]") {
     const Config c = GENERATE(core_one_l_hotend, mini_hotend, mk4_hotend, mk4_bed, core_one_bed);
     const float delta = GENERATE(0.0f, 1.0f, 10.0f);
     CAPTURE(c.name, delta);
@@ -320,5 +320,49 @@ TEST_CASE("thermal protection: the checks work across the wrap of the millisecon
             fired = p.step(30);
         }
         CHECK(fired);
+    }
+}
+
+TEST_CASE("heater watch: a restart starts a new period (INDX park and head reset)", "[thermal]") {
+    // IndxHotend::start_heating() and the head reset path restart the protection with the same
+    // target. manage(), and thus update(), does not run while the tool is parked.
+    constexpr HeaterWatch::Config indx { .temp_increase = 20, .period_s = 5, .min_temp_diff = 24 };
+    now_ms = 1;
+    HeaterWatch w(indx);
+    w.arm(250);
+    REQUIRE_FALSE(w.update(100)); // the period starts: 120 C after 5 s
+    now_ms += 2000;
+    REQUIRE_FALSE(w.update(110));
+
+    SECTION("park") {
+        // The tool is parked for 60 s and cools.
+        now_ms += 60'000;
+        w.restart(250);
+        CHECK_FALSE(w.update(60));
+        now_ms += 4000;
+        CHECK_FALSE(w.update(75));
+        now_ms += 2000;
+        // 20 C more than at the restart: no error.
+        CHECK_FALSE(w.update(81));
+    }
+
+    SECTION("head reset") {
+        // The head resets, the heating stops for a short time.
+        now_ms += 1000;
+        w.restart(250);
+        now_ms += 2500;
+        CHECK_FALSE(w.update(110)); // the new period starts: 130 C after 5 s
+        now_ms += 4000;
+        CHECK_FALSE(w.update(125));
+        now_ms += 1000;
+        CHECK(w.update(125));
+    }
+
+    SECTION("a restart still finds a heater that does not heat") {
+        now_ms += 60'000;
+        w.restart(250);
+        CHECK_FALSE(w.update(60));
+        now_ms += 5000;
+        CHECK(w.update(61));
     }
 }

@@ -385,7 +385,7 @@ TEST_CASE("modularbed: the preheat check uses the exact minimum rise") {
     }
 }
 
-TEST_CASE("modularbed: a bedlet that heats has the thermal runaway checks", "[!shouldfail]") {
+TEST_CASE("modularbed: a bedlet that heats has the thermal runaway checks") {
     test::boot();
 
     SECTION("a new target within 1 °C of the temperature") {
@@ -418,7 +418,7 @@ TEST_CASE("modularbed: a bedlet that heats has the thermal runaway checks", "[!s
     CHECK(bedlet_faults(4) == flag(HeatbedletError::TemperatureDropDetected));
 }
 
-TEST_CASE("modularbed: a clear of the bedlet errors keeps the checks if the target is set", "[!shouldfail]") {
+TEST_CASE("modularbed: a clear of the bedlet errors keeps the checks if the target is set") {
     test::boot();
     heat_to_stable(60);
 
@@ -433,7 +433,22 @@ TEST_CASE("modularbed: a clear of the bedlet errors keeps the checks if the targ
     CHECK(test::bedlet(4).m_State != HeatbedletState::Inactive);
 }
 
-TEST_CASE("modularbed: a bedlet a little above its target becomes stable and gets the peak check", "[!shouldfail]") {
+TEST_CASE("modularbed: a bedlet a little above its target gets no preheat error") {
+    // Neighbors with a higher target can keep a bedlet a little above its own target.
+    fake::reset_world();
+    world.temperature.fill(60.0f);
+    world.frozen[4] = true;
+    world.temperature[4] = 60.9f;
+    test::boot_with_world();
+    test::write_all_targets(60);
+
+    world.temperature[4] = 61.5f;
+    test::run_ms(130'000, true);
+    CHECK(bedlet_faults(4) == 0);
+    CHECK(test::system_fault_status() == 0);
+}
+
+TEST_CASE("modularbed: a bedlet a little above its target becomes stable and gets the peak check") {
     fake::reset_world();
     world.temperature.fill(60.0f);
     world.frozen[4] = true;

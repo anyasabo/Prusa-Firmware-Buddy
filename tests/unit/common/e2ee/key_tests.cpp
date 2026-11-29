@@ -93,8 +93,8 @@ TEST_CASE("e2ee printer key round trip") {
 // 2.28.10 wrote (mbedtls_pk_write_key_der(), PKCS#1 RSAPrivateKey DER). printer_key_2_28_oaep.bin
 // is the message below, encrypted with RSA-OAEP (SHA-256, MGF1 SHA-256) by openssl pkeyutl. The
 // expected hash is the result of get_key_hash_string() with mbedtls 2.28.10 (SHA-256 of
-// mbedtls_pk_write_pubkey_der()). The tool that made the fixtures: kat228.c in the notes of this
-// update.
+// mbedtls_pk_write_pubkey_der()). The text of the commit that added the fixtures tells how to
+// make them.
 TEST_CASE("e2ee printer key from mbedtls 2.28") {
     const std::vector<uint8_t> private_der = read_whole_file("./printer_key_2_28.der");
     REQUIRE(private_der.size() == 1192);

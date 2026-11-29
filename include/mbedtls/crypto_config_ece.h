@@ -138,7 +138,7 @@
 // on the index, and an observer of the response times can find the key (CVE-2026-115492,
 // https://github.com/Mbed-TLS/mbedtls-docs/blob/604e80b067a70e448c9ee046d673772df2b162ea/security-advisories/mbedtls-security-advisory-2026-11-aes-rom-tables.md).
 // The SRAM of the STM32F4 has no cache and no wait states. These MCUs have no AES hardware.
-// One table (FEWER_TABLES): approximately 2.5 KB of RAM instead of 8.5 KB.
+// One table for each direction (FEWER_TABLES): 2.6 KB of RAM instead of 8.7 KB.
 #define MBEDTLS_AES_FEWER_TABLES
 
 /* Platform */

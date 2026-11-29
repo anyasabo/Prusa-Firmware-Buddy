@@ -448,3 +448,64 @@ TEST_CASE("ooseq_tcp T7: reclaim requests queue one callback until it runs", "[o
 
     ooseq_limit::set_reclaim_poster_for_test(nullptr);
 }
+
+namespace {
+/// An ACK from the peer of `c` for `acked` more bytes, with receive window `wnd`.
+void peer_ack(Fixture &f, Conn &c, u32_t acked, u16_t wnd) {
+    test_tcp_free_tx_packets(&f.tx);
+    pbuf *p = tcp_create_segment_wnd(&c.pcb->remote_ip, &c.pcb->local_ip, c.pcb->remote_port, c.pcb->local_port,
+        nullptr, 0, c.pcb->rcv_nxt, c.pcb->lastack + acked, TCP_ACK, wnd);
+    REQUIRE(p != nullptr);
+    test_tcp_input(p, &f.nif);
+}
+} // namespace
+
+// tcp_slowtmr() asserts that the persist timer runs only with unsent data.
+// The peer can ACK the zero-window probe byte and keep its window at 0. If
+// that byte was the last unsent data, tcp_receive() frees the last segment
+// and must stop the persist timer (local patch in tcp_in.c).
+TEST_CASE("ooseq_tcp P1: an ACK of the last probe byte stops the persist timer", "[persist]") {
+    Fixture f;
+    Conn &c = f.open(HIGH_PORT);
+    c.pcb->mss = TCP_MSS;
+    c.pcb->cwnd = TCP_MSS;
+
+    // One full segment goes out. The peer ACKs it and closes its window.
+    REQUIRE(tcp_write(c.pcb, f.data.data(), TCP_MSS, TCP_WRITE_FLAG_COPY) == ERR_OK);
+    REQUIRE(tcp_output(c.pcb) == ERR_OK);
+    REQUIRE(c.pcb->unacked != nullptr);
+    peer_ack(f, c, TCP_MSS, 0);
+    REQUIRE(c.pcb->unacked == nullptr);
+    REQUIRE(c.pcb->snd_wnd == 0);
+    REQUIRE(c.pcb->persist_backoff == 0);
+
+    // One more byte stays on unsent and starts the persist timer.
+    REQUIRE(tcp_write(c.pcb, f.data.data(), 1, TCP_WRITE_FLAG_COPY) == ERR_OK);
+    REQUIRE(tcp_output(c.pcb) == ERR_OK);
+    REQUIRE(c.pcb->unsent != nullptr);
+    REQUIRE(c.pcb->unsent->len == 1);
+    REQUIRE(c.pcb->persist_backoff == 1);
+
+    // The persist timer sends the probe with that byte.
+    test_tcp_free_tx_packets(&f.tx);
+    for (int i = 0; i < 10 && c.pcb->persist_probe == 0; i++) {
+        tcp_slowtmr();
+    }
+    REQUIRE(c.pcb->persist_probe == 1);
+    REQUIRE(f.tx.num_tx_packets == 1);
+    REQUIRE(c.pcb->snd_nxt == c.pcb->lastack + 1);
+
+    // The peer ACKs the probe byte with the window still at 0.
+    peer_ack(f, c, 1, 0);
+    CHECK(c.pcb->unsent == nullptr);
+    CHECK(c.pcb->unacked == nullptr);
+    CHECK(c.pcb->snd_wnd == 0);
+    CHECK(c.pcb->persist_backoff == 0);
+
+    // Without the patch, the first call aborts with
+    // "tcp_slowtimr: persist ticking with empty send buffer".
+    for (int i = 0; i < 10; i++) {
+        tcp_slowtmr();
+    }
+    CHECK(c.pcb->state == ESTABLISHED);
+}

@@ -60,6 +60,7 @@
 #include "lwip/stats.h"
 #include "lwip/err.h"
 
+#include <stdio.h>  /* snprintf */
 #include <string.h>
 
 #if MEM_LIBC_MALLOC
@@ -151,7 +152,7 @@ mem_overflow_init_raw(void *p, size_t size)
 }
 #endif /* MEM_OVERFLOW_CHECK || MEMP_OVERFLOW_CHECK */
 
-#if MEM_LIBC_MALLOC || MEM_USE_POOLS
+#if MEM_CUSTOM_ALLOCATOR || MEM_USE_POOLS
 
 /** mem_init is not used when using pools instead of a heap or using
  * C library malloc().
@@ -171,23 +172,9 @@ mem_trim(void *mem, mem_size_t size)
   LWIP_UNUSED_ARG(size);
   return mem;
 }
-#endif /* MEM_LIBC_MALLOC || MEM_USE_POOLS */
+#endif /* MEM_CUSTOM_ALLOCATOR || MEM_USE_POOLS */
 
-#if MEM_LIBC_MALLOC
-/* lwIP heap implemented using C library malloc() */
-
-/* in case C library malloc() needs extra protection,
- * allow these defines to be overridden.
- */
-#ifndef mem_clib_free
-#define mem_clib_free free
-#endif
-#ifndef mem_clib_malloc
-#define mem_clib_malloc malloc
-#endif
-#ifndef mem_clib_calloc
-#define mem_clib_calloc calloc
-#endif
+#if MEM_CUSTOM_ALLOCATOR
 
 #if LWIP_STATS && MEM_STATS
 #define MEM_LIBC_STATSHELPER_SIZE LWIP_MEM_ALIGN_SIZE(sizeof(mem_size_t))
@@ -206,7 +193,7 @@ mem_trim(void *mem, mem_size_t size)
 void *
 mem_malloc(mem_size_t size)
 {
-  void *ret = mem_clib_malloc(size + MEM_LIBC_STATSHELPER_SIZE);
+  void *ret = MEM_CUSTOM_MALLOC(size + MEM_LIBC_STATSHELPER_SIZE);
   if (ret == NULL) {
     MEM_STATS_INC_LOCKED(err);
   } else {
@@ -233,7 +220,7 @@ mem_free(void *rmem)
   rmem = (u8_t *)rmem - MEM_LIBC_STATSHELPER_SIZE;
   MEM_STATS_DEC_USED_LOCKED(used, *(mem_size_t *)rmem);
 #endif
-  mem_clib_free(rmem);
+  MEM_CUSTOM_FREE(rmem);
 }
 
 #elif MEM_USE_POOLS
@@ -255,6 +242,16 @@ mem_malloc(mem_size_t size)
   memp_t poolnr;
   mem_size_t required_size = size + LWIP_MEM_ALIGN_SIZE(sizeof(struct memp_malloc_helper));
 
+  /* Prusa patch: if the sum wraps (mem_size_t is u16_t), no pool is that big. Without this check,
+   * a size near 0xffff selects the smallest pool. pbuf_alloc() checks only its own sum, so for
+   * example pbuf_alloc(PBUF_RAW, 0xffec, PBUF_RAM) on the printer reaches this sum and wraps it to 0.
+   * Test: tests/unit/lib/WUI/lwip_pools. */
+  if (required_size < size) {
+    LWIP_DEBUGF(MEM_DEBUG | LWIP_DBG_LEVEL_SERIOUS, ("mem_malloc: no pool for %"MEM_SIZE_F" bytes\n", size));
+    MEM_STATS_INC_LOCKED(err);
+    return NULL;
+  }
+
   for (poolnr = MEMP_POOL_FIRST; poolnr <= MEMP_POOL_LAST; poolnr = (memp_t)(poolnr + 1)) {
     /* is this pool big enough to hold an element of the required size
        plus a struct memp_malloc_helper that saves the pool this element came from? */
@@ -275,7 +272,24 @@ mem_malloc(mem_size_t size)
     }
   }
   if (poolnr > MEMP_POOL_LAST) {
-    LWIP_ASSERT("mem_malloc(): no pool is that big!", 0);
+    /* Prusa patch: return NULL, with no assert (upstream asserts here). The size of a request can
+     * depend on received packets, and on the printer an lwIP assert is a BSOD (src/buddy/lwip.cpp).
+     * Example: while an ARP request is pending, etharp_query() copies a queued IPv4 fragment of up
+     * to the MTU into one PBUF_RAM pbuf. On the printer, the pbuf needs 1532 bytes (plus the 4-byte
+     * pool header), and the largest pool of buddy/lwippools.h has 1512 bytes.
+     * https://github.com/lwip-tcpip/lwip/blob/a33328d0ee94ad4d4656dcf80cc60b83cba941e2/src/core/ipv4/etharp.c#L1041
+     * Each caller handles NULL, as for an empty pool, and the heap without pools also returns NULL
+     * for a size that is too large:
+     * https://github.com/lwip-tcpip/lwip/blob/a33328d0ee94ad4d4656dcf80cc60b83cba941e2/src/core/mem.c#L841-L843
+     * Rejected: a larger 1512 pool (20 bytes, but it fixes only the ARP copy, and the next large
+     * size asserts again), and a size check in etharp_query() (one caller of many).
+     * Trade-off: the assert also caught a configuration error (a fixed-size request that grows
+     * above the largest pool). On the printer, LWIP_DEBUG is not defined and LWIP_STATS is 0, so
+     * this NULL gives no log and no counter: the feature that asked fails quietly. Fixed-size
+     * callers keep a static_assert against buddy/lwippools.h (src/connect/tls/tls.cpp,
+     * lib/WUI/mdns/mdns.c). Add one for a new fixed-size caller.
+     * Test: tests/unit/lib/WUI/lwip_pools. */
+    LWIP_DEBUGF(MEM_DEBUG | LWIP_DBG_LEVEL_SERIOUS, ("mem_malloc: no pool for %"MEM_SIZE_F" bytes\n", size));
     MEM_STATS_INC_LOCKED(err);
     return NULL;
   }
@@ -688,7 +702,7 @@ mem_free(void *rmem)
 /**
  * Shrink memory returned by mem_malloc().
  *
- * @param rmem pointer to memory allocated by mem_malloc the is to be shrinked
+ * @param rmem pointer to memory allocated by mem_malloc the is to be shrunk
  * @param new_size required size after shrinking (needs to be smaller than or
  *                equal to the previous size)
  * @return for compatibility reasons: is always == rmem, at the moment
@@ -757,7 +771,7 @@ mem_trim(void *rmem, mem_size_t new_size)
     LWIP_ASSERT("invalid next ptr", mem->next != MEM_SIZE_ALIGNED);
     /* remember the old next pointer */
     next = mem2->next;
-    /* create new struct mem which is moved directly after the shrinked mem */
+    /* create new struct mem which is moved directly after the shrunk mem */
     ptr2 = (mem_size_t)(ptr + SIZEOF_STRUCT_MEM + newsize);
     if (lfree == mem2) {
       lfree = ptr_to_mem(ptr2);
@@ -805,7 +819,7 @@ mem_trim(void *rmem, mem_size_t new_size)
   /* else {
     next struct mem is used but size between mem and mem2 is not big enough
     to create another struct mem
-    -> don't do anyhting.
+    -> don't do anything.
     -> the remaining space stays unused since it is too small
   } */
 #if MEM_OVERFLOW_CHECK
@@ -977,14 +991,14 @@ mem_malloc_adjust_lfree:
 
 #endif /* MEM_USE_POOLS */
 
-#if MEM_LIBC_MALLOC && (!LWIP_STATS || !MEM_STATS)
+#if MEM_CUSTOM_ALLOCATOR && (!LWIP_STATS || !MEM_STATS)
 void *
 mem_calloc(mem_size_t count, mem_size_t size)
 {
-  return mem_clib_calloc(count, size);
+  return MEM_CUSTOM_CALLOC(count, size);
 }
 
-#else /* MEM_LIBC_MALLOC && (!LWIP_STATS || !MEM_STATS) */
+#else /* MEM_CUSTOM_ALLOCATOR && (!LWIP_STATS || !MEM_STATS) */
 /**
  * Contiguously allocates enough space for count objects that are size bytes
  * of memory each and returns a pointer to the allocated memory.
@@ -1014,4 +1028,4 @@ mem_calloc(mem_size_t count, mem_size_t size)
   }
   return p;
 }
-#endif /* MEM_LIBC_MALLOC && (!LWIP_STATS || !MEM_STATS) */
+#endif /* MEM_CUSTOM_ALLOCATOR && (!LWIP_STATS || !MEM_STATS) */

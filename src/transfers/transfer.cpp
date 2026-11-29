@@ -521,6 +521,10 @@ void Transfer::recoverable_failure(bool is_printing) {
         state = State::Retrying;
         restart_requested_by_jump = false;
         download.reset();
+        // Wait before the next try, as after a failed restart_download(). Some failures come
+        // at once (for example, the setup of the decryptor fails without memory). Without the
+        // pause, all the retries run in a few milliseconds.
+        last_connection_error_ms = ticks_ms();
     } else {
         done(State::Failed, Monitor::Outcome::ErrorNetwork);
     }

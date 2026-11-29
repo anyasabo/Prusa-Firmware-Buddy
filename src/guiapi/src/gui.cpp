@@ -61,6 +61,26 @@ static const constexpr uint32_t GUI_DELAY_MAX = 10;
 static const constexpr uint8_t GUI_DELAY_LOOP = 100;
 static const constexpr uint32_t GUI_DELAY_REDRAW = 40; // 40 ms => 25 fps
 
+/// \returns how long a GUI loop pass that does not redraw sleeps.
+/// \p redraw_cooldown is gui_redraw_timer.remaining_cooldown(): the time until the next redraw is
+/// allowed. It is 0 if the cooldown is over or if no redraw happened yet.
+///
+/// With 0, no redraw waits (a pending redraw would have run in this pass), so sleep GUI_DELAY_MAX.
+/// This is the sleep of the code before the migration from Sw_Timer to RateLimiter (d4e8923cc):
+/// after the cooldown, Sw_Timer::Remains() wrapped around, and the clamp gave GUI_DELAY_MAX. After the
+/// migration, remaining_cooldown() gives 0 there, the clamp gives GUI_DELAY_MIN, and the idle GUI loop
+/// runs about 1000 times each second.
+static constexpr uint32_t gui_sleep_ms(uint32_t redraw_cooldown) {
+    if (redraw_cooldown == 0) {
+        return GUI_DELAY_MAX;
+    }
+    return std::clamp(redraw_cooldown, GUI_DELAY_MIN, GUI_DELAY_MAX);
+}
+static_assert(gui_sleep_ms(GUI_DELAY_REDRAW) == GUI_DELAY_MAX);
+static_assert(gui_sleep_ms(5) == 5, "A pending redraw runs on time");
+static_assert(gui_sleep_ms(1) == 1, "A pending redraw runs on time");
+static_assert(gui_sleep_ms(0) == GUI_DELAY_MAX, "An idle GUI loop does not poll each 1 ms");
+
 static RateLimiter<uint32_t> gui_roll_timer(txtroll_t::GetBaseTick());
 static RateLimiter<uint32_t> gui_loop_timer(GUI_DELAY_LOOP);
 static RateLimiter<uint32_t> gui_redraw_timer(GUI_DELAY_REDRAW);
@@ -156,8 +176,7 @@ void gui_redraw(void) {
     }
 
     if (should_sleep) {
-        uint32_t sleep = std::clamp(gui_redraw_timer.remaining_cooldown(now), GUI_DELAY_MIN, GUI_DELAY_MAX);
-        osDelay(sleep);
+        osDelay(gui_sleep_ms(gui_redraw_timer.remaining_cooldown(now)));
     }
 }
 

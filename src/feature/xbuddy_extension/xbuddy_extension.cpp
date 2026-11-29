@@ -160,10 +160,12 @@ void XBuddyExtension::step() {
             // executed from task marlin_server, marlin_server must be called directly
             if (!critical_warning_shown || marlin_server::is_printing()) {
                 marlin_server::print_abort();
-                thermalManager.disable_all_heaters();
                 marlin_server::set_warning(WarningType::ChamberCriticalTemperature);
                 critical_warning_shown = true;
             }
+            // Turn off the heaters at each step until the chamber is under the recovery temperature, not
+            // only with the warning: outside a print, a preheat or a target from Connect can come later.
+            thermalManager.disable_all_heaters();
         } else if (chamber_cooling.get_overheating_temp_flag()) {
             // executed from task marlin_server, marlin_server must be called directly
             if (!marlin_server::is_warning_active(WarningType::ChamberOverheatingTemperature) && !overheating_warning_shown) {

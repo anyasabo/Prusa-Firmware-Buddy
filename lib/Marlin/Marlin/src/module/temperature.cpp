@@ -1263,6 +1263,10 @@ void Temperature::isr() {
       // We cannot overwrite target temps while the safety_timer is active, deactivate it first
       buddy::safety_timer().reset_restore_nonblocking();
 
+    #if WATCH_BED
+        const int16_t previous_target = temp_bed.target;
+    #endif
+
     #if ENABLED(AUTO_POWER_CONTROL)
         if (celsius) {
             powerManager.power_on();
@@ -1295,7 +1299,12 @@ void Temperature::isr() {
     #endif
 
     #if WATCH_BED
-        watch_bed.arm(temp_bed.target);
+        // Start a new watch period only for a changed target, as a hotend does. A caller that sets the
+        // same target again and again must not keep the watch from its end: the power panic resume
+        // screen sets the bed target at each loop.
+        if (temp_bed.target != previous_target) {
+            watch_bed.arm(temp_bed.target);
+        }
     #endif
     }
 

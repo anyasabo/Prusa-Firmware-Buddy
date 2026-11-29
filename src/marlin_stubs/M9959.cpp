@@ -1,4 +1,3 @@
-#include <algorithm>
 #include <common/gcode/gcode_parser.hpp>
 #include <buddy/cpu_prof.h>
 #include <logging/log.hpp>
@@ -38,6 +37,6 @@ void PrusaGcodeSuite::M9959() {
     if (const auto r = p.option<uint32_t>('R')) {
         buddy_phstep_ram = *r ? 1 : 0;
     }
-    log_info(Marlin, "M9959: gui_delay_min=%u ms, phstep_fast=%u, phstep_ram=%u", static_cast<unsigned>(buddy_gui_delay_min), static_cast<unsigned>(buddy_phstep_fast),
+    log_info(Marlin, "M9959: gui_mode=%u, phstep_fast=%u, phstep_ram=%u", static_cast<unsigned>(buddy_gui_delay_min), static_cast<unsigned>(buddy_phstep_fast),
         static_cast<unsigned>(buddy_phstep_ram));
 }

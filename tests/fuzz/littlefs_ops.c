@@ -251,7 +251,7 @@ static int remove_dir_files(void) {
         if (info.type != LFS_TYPE_REG) {
             continue;
         }
-        char path[16];
+        char path[2 + sizeof(info.name)]; // "d/" and the longest name that littlefs gives
         snprintf(path, sizeof(path), "d/%s", info.name);
         err = lfs_remove(&lfs, path);
         if (err) {

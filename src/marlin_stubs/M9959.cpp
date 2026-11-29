@@ -29,9 +29,8 @@ void PrusaGcodeSuite::M9959() {
         return;
     }
     if (const auto g = p.option<uint32_t>('G')) {
-        // anya/main: the GUI loop clamps to GUI_DELAY_MIN (10, gui-idle-sleep). Clamp here too,
-        // so that the gui_min metric reports the value in use.
-        buddy_gui_delay_min = std::clamp<uint32_t>(*g, 10, 10);
+        // The GUI loop knows two modes. Clamp here, so that the gui_min metric reports the mode in use.
+        buddy_gui_delay_min = std::clamp<uint32_t>(*g, 1, 10); // 1: the stock sleep, 10: gui_sleep_ms()
     }
     if (const auto ph = p.option<uint32_t>('P')) {
         buddy_phstep_fast = *ph ? 1 : 0;

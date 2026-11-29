@@ -124,7 +124,7 @@ TEST_CASE("gcode_parser::gcode_parser::failure_tests") {
     CHECK(test_parse_failure<GCodeParser2>("G13 X%23"));
 }
 
-TEST_CASE("gcode_parser::gcode_parser::float_not_a_number", "[!shouldfail]") {
+TEST_CASE("gcode_parser::gcode_parser::float_not_a_number") {
     // strtof() accepts "nan". A NaN passes each "less than" and "greater than" check of a caller:
     // for example M141 S"nan" was a chamber target over the maximum.
     GCodeParser2 p(fail_test_error_callback);

@@ -102,7 +102,7 @@ TEST_CASE("chamber alarm: the chamber cools, but not under the recovery temperat
     CHECK(a.disable_heaters);
 }
 
-TEST_CASE("chamber alarm: the critical temperature again outside a print turns off the heaters", "[chamber][!shouldfail]") {
+TEST_CASE("chamber alarm: the critical temperature again outside a print turns off the heaters", "[chamber]") {
     ChamberAlarm alarm;
     REQUIRE(alarm.step(not_printing(critical)).disable_heaters);
 
@@ -114,7 +114,7 @@ TEST_CASE("chamber alarm: the critical temperature again outside a print turns o
     CHECK(a.show_critical_warning);
 }
 
-TEST_CASE("chamber alarm: one critical warning for each time at the critical temperature outside a print", "[chamber][!shouldfail]") {
+TEST_CASE("chamber alarm: one critical warning for each time at the critical temperature outside a print", "[chamber]") {
     // The user can close the warning. It must not come back at each step while the chamber cools.
     ChamberAlarm alarm;
     REQUIRE(alarm.step(not_printing(critical)).show_critical_warning);
@@ -127,7 +127,7 @@ TEST_CASE("chamber alarm: one critical warning for each time at the critical tem
     CHECK(alarm.step(not_printing(critical)).show_critical_warning);
 }
 
-TEST_CASE("chamber alarm: a reading with noise at the critical temperature shows one warning", "[chamber][!shouldfail]") {
+TEST_CASE("chamber alarm: a reading with noise at the critical temperature shows one warning", "[chamber]") {
     ChamberAlarm alarm;
     REQUIRE(alarm.step(not_printing(critical)).show_critical_warning);
     for (int i = 0; i < 20; ++i) {
@@ -139,7 +139,7 @@ TEST_CASE("chamber alarm: a reading with noise at the critical temperature shows
     }
 }
 
-TEST_CASE("chamber alarm: an aborted print at the critical temperature", "[chamber][!shouldfail]") {
+TEST_CASE("chamber alarm: an aborted print at the critical temperature", "[chamber]") {
     ChamberAlarm alarm;
     REQUIRE(alarm.step(critical).show_critical_warning);
     // print_abort() makes is_printing() false. The chamber is still at the critical temperature.

@@ -39,6 +39,11 @@ public:
 private:
     bool overheating_warning_shown = false;
     bool critical_warning_shown = false;
+    /// Set at FanCooling::critical_temp, cleared under critical_temp - rewarn_hysteresis.
+    bool at_critical_temp = false;
+
+    /// A reading with noise at the critical temperature must not show the warning again at each step.
+    static constexpr Temperature rewarn_hysteresis = 1.0f;
 };
 
 } // namespace buddy

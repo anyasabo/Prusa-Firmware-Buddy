@@ -1,6 +1,7 @@
 /// @file
 #include "cyphal_transport.hpp"
 
+#include "cyphal_clock.hpp"
 #include "hal_pub.hpp"
 #include <cstddef>
 #include <freertos/mutex.hpp>
@@ -27,6 +28,7 @@ private:
     CanardTxQueue tx_queue;
     freertos::Mutex mutex;
     freertos::Queue<CanardRxTransfer, 16> rx_queue;
+    cyphal::MonotonicClock clock;
 
 public:
     TransportImplementation() {
@@ -83,7 +85,9 @@ public:
     // The main task pushes to the TX queue and frees received payloads, so each access to the
     // queue, the canard instance and the heap takes the mutex.
     bool step() {
-        if (step_tx()) {
+        // Read the clock in each step, also on an idle bus, so that the clock sees each wrap of the tick count.
+        const CanardMicrosecond now = get_current_microseconds();
+        if (step_tx(now)) {
             return true;
         } else if (hal::pub::RxFrame hal_frame; hal::pub::receive(hal_frame)) {
             CanardFrame canard_frame {
@@ -97,7 +101,7 @@ public:
             {
                 LockGuard lock { mutex };
                 result = canardRxAccept(&canard,
-                    get_current_microseconds(),
+                    now,
                     &canard_frame,
                     0,
                     &transfer,
@@ -119,13 +123,13 @@ public:
     }
 
     /// Returns false if the TX queue is empty.
-    bool step_tx() {
+    bool step_tx(CanardMicrosecond now) {
         LockGuard lock { mutex };
         const CanardTxQueueItem *ti = canardTxPeek(&tx_queue);
         if (ti == nullptr) {
             return false;
         }
-        if (ti->tx_deadline_usec == 0 || ti->tx_deadline_usec > get_current_microseconds()) {
+        if (ti->tx_deadline_usec == 0 || ti->tx_deadline_usec > now) {
             if (!hal::pub::transmit(ti->frame.extended_can_id, { (std::byte *)ti->frame.payload, ti->frame.payload_size })) {
                 return true; // If the driver is busy, break and retry later.
             }
@@ -149,9 +153,11 @@ public:
         return rx_queue.try_receive(transfer, 0);
     }
 
+    // Only one task calls this, so the clock has one writer.
+    // libcanard needs a real time for the transfer-ID timeout. With a constant time,
+    // it drops the transfers of a restarted node as duplicates.
     CanardMicrosecond get_current_microseconds() {
-        // For now, we don't really need to implement this.
-        return 0;
+        return clock.update(static_cast<uint32_t>(freertos::millis()));
     }
 };
 

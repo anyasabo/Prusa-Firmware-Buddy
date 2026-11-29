@@ -41,6 +41,17 @@ target_include_directories(marlin_gcode_parser BEFORE PUBLIC ${mirror} ${mirror}
 target_compile_options(marlin_gcode_parser PUBLIC ${sanitizers})
 target_link_options(marlin_gcode_parser PUBLIC ${sanitizers})
 
+# compact_gcode() of the media prefetch removes the spaces of each G line of a file that the printer
+# prints from storage. A test gives a line to it and then to the parser, as the printer does.
+add_library(
+  marlin_gcode_parser_compaction STATIC
+  ${CMAKE_SOURCE_DIR}/src/common/media_prefetch/prefetch_compression.cpp
+  )
+target_include_directories(
+  marlin_gcode_parser_compaction PUBLIC ${CMAKE_SOURCE_DIR}/src/common/media_prefetch
+                                        ${CMAKE_SOURCE_DIR}/src/module/utils/bsod
+  )
+
 add_executable(marlin_gcode_parser_tests ${CMAKE_CURRENT_SOURCE_DIR}/gcode_parser_tests.cpp)
-target_link_libraries(marlin_gcode_parser_tests marlin_gcode_parser)
+target_link_libraries(marlin_gcode_parser_tests marlin_gcode_parser marlin_gcode_parser_compaction)
 add_catch_test(marlin_gcode_parser_tests)

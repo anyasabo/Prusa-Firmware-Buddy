@@ -1,4 +1,5 @@
 #include <parser.h>
+#include <prefetch_compression.hpp>
 
 #include <catch2/catch_test_macros.hpp>
 
@@ -110,6 +111,42 @@ TEST_CASE("The value accessors convert as the handlers expect") {
         REQUIRE(parser.seenval('F'));
         CHECK(parser.value_float() == 1);
     }
+}
+
+TEST_CASE("A zero value directly before X is not read as a hexadecimal number", "[!shouldfail]") {
+    // The media prefetch (compact_gcode()) removes the spaces of each G line of a file that the
+    // printer prints from storage, also of a plain-text file. The MeatPack encoder of binary G-code
+    // removes them too. Thus "G1 Z0 X50" comes as "G1Z0X50". strtof() reads "0X50" as the
+    // hexadecimal 0x50 = 80, also in newlib on the printer. The X is the next parameter, as the E
+    // is in "G1X10E.5".
+    {
+        Line line("G1Z0X50");
+        REQUIRE(parser.seenval('Z'));
+        CHECK(parser.value_float() == 0);
+        REQUIRE(parser.seenval('X'));
+        CHECK(parser.value_float() == 50);
+    }
+    {
+        Line line("G1Y-0X1.5");
+        REQUIRE(parser.seenval('Y'));
+        CHECK(parser.value_float() == 0);
+    }
+    {
+        Line line("G1 Y0x10");
+        REQUIRE(parser.seenval('Y'));
+        CHECK(parser.value_float() == 0);
+    }
+}
+
+TEST_CASE("A line of a file goes through the prefetch compaction and the parser", "[!shouldfail]") {
+    char text[] = "G1 Z0 X50 ; travel";
+    media_prefetch::compact_gcode(text);
+    REQUIRE(std::string_view(text) == "G1Z0X50");
+    Line line(text);
+    REQUIRE(parser.seenval('Z'));
+    CHECK(parser.value_float() == 0);
+    REQUIRE(parser.seenval('X'));
+    CHECK(parser.value_float() == 50);
 }
 
 TEST_CASE("The parser reads the command letter, the number and the subcode") {

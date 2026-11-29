@@ -9,7 +9,7 @@ add_executable(
   ${CMAKE_SOURCE_DIR}/src/common/path_utils.cpp
   ${CMAKE_SOURCE_DIR}/src/common/e2ee/e2ee.cpp
   ${CMAKE_SOURCE_DIR}/src/common/e2ee/sha256_multiuse.cpp
-  ${CMAKE_SOURCE_DIR}/src/common/e2ee/movable_aes_context.cpp
+  ${CMAKE_SOURCE_DIR}/src/common/e2ee/aes_block_decryptor.cpp
   ${CMAKE_SOURCE_DIR}/src/common/e2ee/key.cpp
   ${CMAKE_SOURCE_DIR}/src/common/e2ee/decryptor.cpp
   ${CMAKE_SOURCE_DIR}/src/common/e2ee/utils.cpp
@@ -23,6 +23,8 @@ add_executable(
   missing_functions.c
   decryptor.cpp
   identity_block.cpp
+  key_tests.cpp
+  generate_key_helper.cpp
   )
 target_include_directories(
   decryptor_tests
@@ -56,6 +58,8 @@ target_link_libraries(
 file(
   COPY ${CMAKE_CURRENT_SOURCE_DIR}/encrypted_text
        ${CMAKE_CURRENT_SOURCE_DIR}/20_bytes_encrypted_text
+       ${CMAKE_CURRENT_SOURCE_DIR}/printer_key_2_28.der
+       ${CMAKE_CURRENT_SOURCE_DIR}/printer_key_2_28_oaep.bin
        ${CMAKE_SOURCE_DIR}/tests/unit/common/gcode/reader/box_new_enc.bgcode
        ${CMAKE_SOURCE_DIR}/tests/unit/common/gcode/reader/box_new_enc_multiple.bgcode
   DESTINATION ${CMAKE_CURRENT_BINARY_DIR}

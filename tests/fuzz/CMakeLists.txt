@@ -149,6 +149,8 @@ buddy_add_fuzzer_from_test(
   DROP
   decryptor.cpp
   identity_block.cpp
+  key_tests.cpp
+  generate_key_helper.cpp
   SOURCES
   e2ee_identity.cpp
   )

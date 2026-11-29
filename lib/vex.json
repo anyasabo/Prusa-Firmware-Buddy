@@ -1,6 +1,6 @@
 {
  "@context": "https://openvex.dev/ns/v0.2.0",
- "@id": "urn:uuid:f55945b0-352a-5f56-af85-ca060a08705d",
+ "@id": "urn:uuid:ab92b88e-0d5c-507c-ab6a-2ba81da166b5",
  "author": "Buddy SBOM triage (utils/sbom/gen_vex.py)",
  "timestamp": "2026-11-28T00:00:00Z",
  "version": 1,
@@ -765,12 +765,12 @@
    },
    "products": [
     {
-     "@id": "pkg:github/stmicroelectronics/stm32_mw_usb_host@v3.5.5"
+     "@id": "pkg:github/stmicroelectronics/stm32_mw_usb_host@v3.5.6"
     }
    ],
    "status": "not_affected",
    "justification": "vulnerable_code_not_present",
-   "impact_statement": "Fork: ST v3.5.5. USBH_ParseCfgDesc stops at USBH_MAX_NUM_ENDPOINTS endpoints for each interface (fixed in v3.5.1)."
+   "impact_statement": "Fork: ST v3.5.6. USBH_ParseCfgDesc stops at USBH_MAX_NUM_ENDPOINTS endpoints for each interface (fixed in v3.5.1)."
   },
   {
    "vulnerability": {

@@ -71,6 +71,7 @@
 static USBH_StatusTypeDef USBH_HandleEnum(USBH_HandleTypeDef *phost);
 static void USBH_HandleSof(USBH_HandleTypeDef *phost);
 static USBH_StatusTypeDef DeInitStateMachine(USBH_HandleTypeDef *phost);
+static void USBH_UserProcessNoop(USBH_HandleTypeDef *phost, uint8_t id);
 
 #if (USBH_USE_OS == 1U)
 #if (osCMSIS < 0x20000U)
@@ -81,11 +82,17 @@ static void USBH_Process_OS(void *argument);
 #endif /* (USBH_USE_OS == 1U) */
 
 
+static void USBH_UserProcessNoop(USBH_HandleTypeDef *phost, uint8_t id)
+{
+  UNUSED(phost);
+  UNUSED(id);
+}
+
 /**
-  * @brief  HCD_Init
+  * @brief  USBH_Init
   *         Initialize the HOST Core.
   * @param  phost: Host Handle
-  * @param  pUsrFunc: User Callback
+  * @param  pUsrFunc: User callback; NULL selects a no-op callback
   * @retval USBH Status
   */
 USBH_StatusTypeDef USBH_Init(USBH_HandleTypeDef *phost,
@@ -124,11 +131,8 @@ USBH_StatusTypeDef USBH_Init(USBH_HandleTypeDef *phost,
   phost->device.is_disconnected = 0U;
   phost->device.is_ReEnumerated = 0U;
 
-  /* Assign User process */
-  if (pUsrFunc != NULL)
-  {
-    phost->pUser = pUsrFunc;
-  }
+  /* Always provide a callable process, including when the application omits it */
+  phost->pUser = (pUsrFunc != NULL) ? pUsrFunc : USBH_UserProcessNoop;
 
 #if (USBH_USE_OS == 1U)
 #if (osCMSIS < 0x20000U)
@@ -680,7 +684,7 @@ USBH_StatusTypeDef USBH_Process(USBH_HandleTypeDef *phost)
       {
         phost->pActiveClass = NULL;
 
-        for (idx = 0U; idx < USBH_MAX_NUM_SUPPORTED_CLASS; idx++)
+        for (idx = 0U; idx < phost->ClassNumber; idx++)
         {
           if (phost->pClass[idx]->ClassCode == phost->device.CfgDesc.Itf_Desc[0].bInterfaceClass)
           {
@@ -703,6 +707,14 @@ USBH_StatusTypeDef USBH_Process(USBH_HandleTypeDef *phost)
           {
             phost->gState = HOST_ABORT_STATE;
             USBH_UsrLog("Device not supporting %s class.", phost->pActiveClass->Name);
+
+            /* Release what the failed Init allocated, then unselect the class
+               so that it is not de-initialized again on disconnection */
+            if (phost->pActiveClassData != NULL)
+            {
+              (void)phost->pActiveClass->DeInit(phost);
+            }
+            phost->pActiveClass = NULL;
           }
         }
         else
@@ -1157,7 +1169,8 @@ void USBH_LL_IncTimer(USBH_HandleTypeDef *phost)
   */
 static void USBH_HandleSof(USBH_HandleTypeDef *phost)
 {
-  if ((phost->gState == HOST_CLASS) && (phost->pActiveClass != NULL))
+  if ((phost->gState == HOST_CLASS) && (phost->pActiveClass != NULL) &&
+      (phost->pActiveClass->SOFProcess != NULL))
   {
     phost->pActiveClass->SOFProcess(phost);
   }

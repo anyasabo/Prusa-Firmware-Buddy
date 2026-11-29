@@ -231,7 +231,7 @@ TRIAGE: dict[str, list[Decision]] = {
     "lib/Middlewares/ST/STM32_USB_Host_Library": [
         not_affected(
             ["CVE-2021-42553"], NP,
-            "Fork: ST v3.5.5. USBH_ParseCfgDesc stops at USBH_MAX_NUM_ENDPOINTS endpoints for each interface (fixed in v3.5.1)."
+            "Fork: ST v3.5.6. USBH_ParseCfgDesc stops at USBH_MAX_NUM_ENDPOINTS endpoints for each interface (fixed in v3.5.1)."
         ),
     ],
     "bootstrap:gcc-arm-none-eabi/gcc-runtime": [

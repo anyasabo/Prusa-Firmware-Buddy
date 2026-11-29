@@ -81,6 +81,7 @@ EndBSPDependencies */
   */
 static USBH_StatusTypeDef USBH_MSC_BOT_Abort(USBH_HandleTypeDef *phost, uint8_t lun, uint8_t dir);
 static BOT_CSWStatusTypeDef USBH_MSC_DecodeCSW(USBH_HandleTypeDef *phost);
+static uint16_t USBH_MSC_BOT_GetOutXferLen(MSC_HandleTypeDef *MSC_Handle);
 /**
   * @}
   */
@@ -97,6 +98,25 @@ static BOT_CSWStatusTypeDef USBH_MSC_DecodeCSW(USBH_HandleTypeDef *phost);
 /** @defgroup USBH_MSC_BOT_Private_Functions
   * @{
   */
+
+/**
+  * @brief  USBH_MSC_BOT_GetOutXferLen
+  *         Computes the length of the Bulk OUT data stage transfer.
+  * @param  MSC_Handle: MSC handle
+  * @retval Length to send in the Bulk OUT transfer
+  */
+static uint16_t USBH_MSC_BOT_GetOutXferLen(MSC_HandleTypeDef *MSC_Handle)
+{
+  /* Prusa: OUT transfers of up to USBH_MSC_TRANSFER_SIZE bytes, not one packet */
+  uint32_t len = USBH_MSC_TRANSFER_SIZE;
+
+  if (len > MSC_Handle->hbot.cbw.field.DataTransferLength)
+  {
+    len = MSC_Handle->hbot.cbw.field.DataTransferLength;
+  }
+
+  return (uint16_t)len;
+}
 
 /**
   * @brief  USBH_MSC_BOT_REQ_Reset
@@ -349,7 +369,8 @@ USBH_StatusTypeDef USBH_MSC_BOT_Process(USBH_HandleTypeDef *phost, uint8_t lun)
     case BOT_DATA_OUT:
 
       (void)USBH_BulkSendData(phost, MSC_Handle->hbot.pbuf,
-                              USBH_MSC_TRANSFER_SIZE, MSC_Handle->OutPipe, 1U);
+                              USBH_MSC_BOT_GetOutXferLen(MSC_Handle), MSC_Handle->OutPipe, 1U);
+
       MSC_Handle->hbot.state  = BOT_DATA_OUT_WAIT;
       break;
 
@@ -373,7 +394,7 @@ USBH_StatusTypeDef USBH_MSC_BOT_Process(USBH_HandleTypeDef *phost, uint8_t lun)
         if (MSC_Handle->hbot.cbw.field.DataTransferLength > 0U)
         {
           (void)USBH_BulkSendData(phost, MSC_Handle->hbot.pbuf,
-                                  USBH_MSC_TRANSFER_SIZE, MSC_Handle->OutPipe, 1U);
+                                  USBH_MSC_BOT_GetOutXferLen(MSC_Handle), MSC_Handle->OutPipe, 1U);
         }
         else
         {

@@ -354,7 +354,7 @@ TEST_CASE("modularbed: heater resistance and temperature") {
     CHECK(CalcHBReferenceResistance(0, 25) == INF_RESISTANCE);
 }
 
-TEST_CASE("modularbed: the preheat check uses the exact minimum rise", "[!shouldfail]") {
+TEST_CASE("modularbed: the preheat check uses the exact minimum rise") {
     test::boot();
 
     SECTION("no fan: a constant temperature is an error for each fraction of a degree") {

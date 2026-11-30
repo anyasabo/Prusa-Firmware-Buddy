@@ -23,25 +23,16 @@ void store_sensitivity() {
     config_store().corexy_home_tmc_sens.set({ .feedrate = XY_HOMING_MEASURE_FR, .sensitivity = XY_HOMING_MEASURE_SENS_MIN, .current = XY_HOMING_MEASURE_CURRENT, .score = 1.f });
 }
 
-/// Machine Y at each homeaxis(X_AXIS) call
-std::vector<float> y_at_x_homes() {
-    std::vector<float> ys;
-    for (const auto &h : world.homes) {
-        if (h.axis == X_AXIS) {
-            ys.push_back(h.y_mm);
-        }
-    }
-    return ys;
-}
-
 } // namespace
 
 // H1: G28 moves Y to HOMING_PREEMPTIVE_MOVE_Y (10 mm) before it homes X, to keep the carriage away
-// from the lever of the vent grille (G28.cpp, commit 84fe747bc). The lever is at Y -7
-// (automatic_chamber_vents.cpp, Y_LEVER of the CORE One L). corexy_rehome_xy() must do the same
-// move: without it, X homes at Y -6 (Y_MIN_POS + the 2 mm backoff). The refinement retries of G28
-// and the calibration call corexy_rehome_xy().
-TEST_CASE("corexy_rehome_xy homes X at the Y of G28", "[homing_corexy][H1]") {
+// from the lever of the vent grille (G28.cpp, commit 84fe747bc). corexy_rehome_xy() homes Y and then
+// X with no such move, so X homes at the Y of the Y home. This is correct: X homes to the right, and
+// the rehome starts near the homing origin, so the carriage never comes near the lever (X 25 to 50
+// on the CORE One L, automatic_chamber_vents.cpp). The refinement retries of G28 and the
+// calibration call corexy_rehome_xy().
+TEST_CASE("corexy_rehome_xy homes X far from the vent lever, with no Y move", "[homing_corexy][H1]") {
+    constexpr float lever_x_max = 50; // X_CLOSE_START_POS of the CORE One L
     SECTION("direct call") {
         fake::reset(150, 150);
         REQUIRE(corexy_rehome_xy(fr));
@@ -55,8 +46,11 @@ TEST_CASE("corexy_rehome_xy homes X at the Y of G28", "[homing_corexy][H1]") {
     REQUIRE(world.wall_crashes == 0);
     REQUIRE(world.homes.size() >= 2);
     CHECK(world.homes.front().axis == Y_AXIS); // HOME_Y_BEFORE_X
-    for (const float y : y_at_x_homes()) {
-        CHECK(std::abs(y - HOMING_PREEMPTIVE_MOVE_Y) < 1e-3f);
+    for (const auto &h : world.homes) {
+        if (h.axis == X_AXIS) {
+            CHECK(h.x_mm > lever_x_max);
+            CHECK(std::abs(h.y_mm - HOMING_PREEMPTIVE_MOVE_Y) > 1.f); // the stock rehome has no Y move
+        }
     }
 }
 

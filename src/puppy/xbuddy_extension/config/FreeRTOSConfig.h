@@ -64,6 +64,10 @@ extern uint32_t SystemCoreClock;
 #define configUSE_16_BIT_TICKS 0
 #define configCPU_CLOCK_HZ     (SystemCoreClock)
 #define configTICK_RATE_HZ     ((TickType_t)1000)
+// TEST ONLY (XBE-5, not for a release): start the tick 5 minutes before the 32-bit wrap, so that
+// the 49.7-day wrap occurs 5 minutes after the boot of this puppy. FreeRTOS reads this value in
+// tasks.c (xTickCount). 1000 ticks each second, thus 300000 ticks = 5 minutes.
+#define configINITIAL_TICK_COUNT ((TickType_t)(0xFFFFFFFFUL - 300000UL))
 
 #define configSUPPORT_DYNAMIC_ALLOCATION        0
 #define configSUPPORT_STATIC_ALLOCATION         1

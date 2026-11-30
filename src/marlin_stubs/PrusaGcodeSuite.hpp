@@ -207,7 +207,7 @@ void M9202(); //< Clear precise homing calibration
 void M9933(); //< Cork for tracking when gcode finished executing
 void M9958(); //< EXPERIMENT: select and time the input shaper fitting
 #if HAS_FORK_DIAGNOSTICS()
-void M9959(); //< EXPERIMENT: minimum sleep of the GUI loop
+void M9959(); //< EXPERIMENT: the GUI idle sleep mode and the phase stepping switches
 #endif
 void M9961(); //< EXPERIMENT: continue the mesh after a failed probe point
 

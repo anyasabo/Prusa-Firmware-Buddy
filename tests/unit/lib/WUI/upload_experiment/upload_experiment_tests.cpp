@@ -115,7 +115,7 @@ TEST_CASE("upx switches parse from the file name") {
         CHECK(buddy_fatfs_numname_hash_after == 0);
         auto upx = last("upx");
         REQUIRE(upx);
-        CHECK(upx->value == " q=17i,b=2039i,u=8i,m=1024i,k=2i"); // s0 at boot: bit 8 is off
+        CHECK(upx->value == " q=17i,b=2039i,u=8i,m=1024i,k=2i"); // s0 at boot: the value 8 (bit 3) is off
     }
 
     SECTION("v0 and h back to stock") {

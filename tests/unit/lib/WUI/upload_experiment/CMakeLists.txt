@@ -25,3 +25,10 @@ target_include_directories(
           ${CMAKE_SOURCE_DIR}/src/common ${CMAKE_BINARY_DIR}/include
   )
 add_catch_test(upload_experiment_off_tests)
+
+# The boot values of the switches, in an executable that never changes them.
+add_executable(upload_experiment_boot_tests upload_experiment_boot_tests.cpp)
+target_include_directories(
+  upload_experiment_boot_tests PRIVATE ${CMAKE_SOURCE_DIR}/include ${CMAKE_BINARY_DIR}/include
+  )
+add_catch_test(upload_experiment_boot_tests)

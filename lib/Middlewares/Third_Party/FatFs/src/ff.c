@@ -1060,22 +1060,6 @@ static void clear_share (	/* Clear all lock entries of the volume */
 /* Move/Flush disk access window in the filesystem object                */
 /*-----------------------------------------------------------------------*/
 
-/* EXPERIMENT (buddy_fatfs_dir_readahead): directory read-ahead buffer. It holds sectors of one
-/  directory cluster. Each disk_write() of FatFs that overlaps it invalidates it. A remount
-/  changes fs->id. Raw writes outside FatFs (PartialFile) touch only file data clusters. */
-#define FF_DIR_RA_MAX	8
-static BYTE RaBuf[FF_DIR_RA_MAX * FF_MAX_SS] __attribute__((aligned(4)));	/* USBH_read() reads an unaligned buffer one sector at a time */
-static FATFS* RaFs;		/* Volume of the buffer (0: empty) */
-static WORD RaId;		/* Mount ID of the volume */
-static LBA_t RaSect;	/* First sector in the buffer */
-static UINT RaCount;	/* Number of sectors in the buffer */
-
-static DRESULT ff_disk_write (BYTE pdrv, const BYTE* buff, LBA_t sector, UINT count)
-{
-	if (RaCount && sector < RaSect + RaCount && sector + count > RaSect) RaCount = 0;
-	return disk_write(pdrv, buff, sector, count);
-}
-#define disk_write ff_disk_write
 
 #if !FF_FS_READONLY
 static FRESULT sync_window (	/* Returns FR_OK or FR_DISK_ERR */
@@ -1780,57 +1764,8 @@ static FRESULT dir_sdi (	/* FR_OK(0):succeeded, !=0:error */
 
 
 /*-----------------------------------------------------------------------*/
-/* EXPERIMENT: Directory walk helpers (read-ahead, skip of deleted entries) */
+/* EXPERIMENT: Directory walk helper (skip of deleted entries)            */
 /*-----------------------------------------------------------------------*/
-
-/* Like move_window(fs, dp->sect), but with buddy_fatfs_dir_readahead > 1 it reads up to that
-/  many sectors of the current directory cluster in one disk_read() and serves the next
-/  sectors from RaBuf. */
-static __attribute__((noinline)) FRESULT dir_window_load (
-	DIR* dp		/* Directory object, dp->sect is the sector to load */
-)
-{
-	FATFS *fs = dp->obj.fs;
-	LBA_t sect = dp->sect, end;
-	UINT n = buddy_fatfs_dir_readahead;
-	FRESULT res;
-
-
-	if (n <= 1 || (FF_FS_EXFAT && fs->fs_type == FS_EXFAT)) return move_window(fs, sect);
-	if (n > FF_DIR_RA_MAX) n = FF_DIR_RA_MAX;
-	if (RaCount && RaFs == fs && RaId == fs->id && sect >= RaSect && sect < RaSect + RaCount) {
-		buddy_fatfs_stats.ra_hits++;
-	} else {
-		if (dp->clust == 0) {	/* Static root directory (FAT12/16) */
-			end = fs->dirbase + fs->n_rootdir / (SS(fs) / SZDIRE);
-		} else {
-			end = clst2sect(fs, dp->clust);
-			if (end == 0) return move_window(fs, sect);
-			end += fs->csize;
-		}
-		if (sect >= end) return move_window(fs, sect);
-		if (end - sect < n) n = (UINT)(end - sect);
-		if (n <= 1) return move_window(fs, sect);
-		res = sync_window(fs);	/* A dirty window can hold one of the sectors to read */
-		if (res != FR_OK) return res;
-		RaCount = 0;
-		if (disk_read(fs->pdrv, RaBuf, sect, n) != RES_OK) return FR_DISK_ERR;
-		RaFs = fs; RaId = fs->id; RaSect = sect; RaCount = n;
-		buddy_fatfs_stats.ra_reads++;
-	}
-	res = sync_window(fs);	/* Flush the window (this can invalidate RaBuf) */
-	if (res != FR_OK) return res;
-	if (RaCount == 0) return move_window(fs, sect);
-	memcpy(fs->win, RaBuf + (size_t)(sect - RaSect) * SS(fs), SS(fs));
-	fs->winsect = sect;
-	return FR_OK;
-}
-
-static inline __attribute__((always_inline)) FRESULT dir_window (DIR* dp)
-{
-	return (dp->sect == dp->obj.fs->winsect) ? FR_OK : dir_window_load(dp);	/* Same as move_window() if loaded */
-}
-
 
 /* With buddy_fatfs_skip_deleted, move dp over the deleted entries that follow the current
 /  entry in the same sector. dp->dir must point into the loaded window. The caller then calls
@@ -1934,7 +1869,7 @@ static FRESULT dir_alloc (	/* FR_OK(0):succeeded, !=0:error */
 	if (res == FR_OK) {
 		n = 0;
 		do {
-			res = dir_window(dp);	/* EXPERIMENT: was move_window(fs, dp->sect) */
+			res = move_window(fs, dp->sect);
 			if (res != FR_OK) break;
 #if FF_FS_EXFAT
 			if ((fs->fs_type == FS_EXFAT) ? (int)((dp->dir[XDIR_Type] & 0x80) == 0) : (int)(dp->dir[DIR_Name] == DDEM || dp->dir[DIR_Name] == 0)) {	/* Is the entry free? */
@@ -2451,7 +2386,7 @@ static FRESULT dir_read (
 #endif
 
 	while (dp->sect) {
-		res = dir_window(dp);	/* EXPERIMENT: was move_window(fs, dp->sect) */
+		res = move_window(fs, dp->sect);
 		if (res != FR_OK) break;
 		et = dp->dir[DIR_Name];	/* Test for the entry type */
 		if (et == 0) {
@@ -2773,7 +2708,7 @@ static FRESULT dir_find (	/* FR_OK(0):succeeded, !=0:error */
 	}
 #endif
 	do {
-		res = dir_window(dp);	/* EXPERIMENT: was move_window(fs, dp->sect) */
+		res = move_window(fs, dp->sect);
 		if (res != FR_OK) break;
 		et = dp->dir[DIR_Name];		/* Entry type */
 		if (et == 0) {				/* Reached end of directory table */
@@ -3854,7 +3789,6 @@ static FRESULT mount_volume (	/* FR_OK(0): successful, !=0: an error occurred */
 	/* Following code attempts to mount the volume. (find an FAT volume, analyze the BPB and initialize the filesystem object) */
 
 	fs->fs_type = 0;					/* Invalidate the filesystem object */
-	RaCount = 0;						/* EXPERIMENT: drop the directory read-ahead */
 	nc_drop();							/* EXPERIMENT: drop the name cache */
 	stat = disk_initialize(fs->pdrv);	/* Initialize the volume hosting physical drive */
 	if (stat & STA_NOINIT) { 			/* Check if the initialization succeeded */

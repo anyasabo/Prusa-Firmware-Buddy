@@ -41,7 +41,7 @@ std::optional<RecordedMetric> last(const char *name) {
 
 void reset_switches() {
     using namespace upload_experiment;
-    queue_cap = 33;
+    queue_cap = 17;
     tcp_wnd_kb = 8;
     rx_ring_cap = 0;
     net_prio_raised = false;
@@ -49,7 +49,7 @@ void reset_switches() {
     ooseq_fix_a = true;
     async_prepare = true;
     name_check_in_memory = true;
-    lockfree_drive_check = true;
+    lockfree_drive_check = false;
     answer_expect_continue = true;
     finish_async = true;
     advertised_mss = 1024;
@@ -61,8 +61,7 @@ void reset_switches() {
     buddy_usbh_msc_wait_ms = 500;
     buddy_fatfs_numname_hash_after = 5;
     buddy_fatfs_skip_deleted = 0;
-    buddy_fatfs_dir_readahead = 0;
-    buddy_fatfs_name_cache = 0;
+    buddy_fatfs_name_cache = 1;
     buddy_fatfs_stats = {};
     recorded_metrics.clear();
 }
@@ -116,7 +115,7 @@ TEST_CASE("upx switches parse from the file name") {
         CHECK(buddy_fatfs_numname_hash_after == 0);
         auto upx = last("upx");
         REQUIRE(upx);
-        CHECK(upx->value == " q=33i,b=2047i,u=8i,m=1024i,k=2i");
+        CHECK(upx->value == " q=17i,b=2039i,u=8i,m=1024i,k=2i"); // s0 at boot: the value 8 (bit 3) is off
     }
 
     SECTION("v0 and h back to stock") {
@@ -148,23 +147,22 @@ TEST_CASE("upx switches parse from the file name") {
         CHECK(buddy_tcp_wnd() == 8192);
     }
 
-    SECTION("FatFs lookup switches j, l, c") {
-        apply_from_path("upx-j1-l8-c1-x");
+    SECTION("FatFs lookup switches j, c") {
+        apply_from_path("upx-j1-c1-x");
         CHECK(buddy_fatfs_skip_deleted == 1);
-        CHECK(buddy_fatfs_dir_readahead == 8);
         CHECK(buddy_fatfs_name_cache == 1);
         auto upx3 = last("upx3");
         REQUIRE(upx3);
-        CHECK(upx3->value == " j=1i,l=8i,c=1i");
-        apply_from_path("upx-l100-x");
-        CHECK(buddy_fatfs_dir_readahead == 8); // clamped
-        apply_from_path("upx-l1-x");
-        CHECK(buddy_fatfs_dir_readahead == 0); // 1 sector is no read-ahead
-        apply_from_path("upx-j0-l0-c0-x");
+        CHECK(upx3->value == " j=1i,c=1i");
+        apply_from_path("upx-j0-c0-x");
         CHECK(buddy_fatfs_skip_deleted == 0);
-        CHECK(buddy_fatfs_dir_readahead == 0);
         CHECK(buddy_fatfs_name_cache == 0);
-        CHECK(last("upx3")->value == " j=0i,l=0i,c=0i");
+        CHECK(last("upx3")->value == " j=0i,c=0i");
+    }
+
+    SECTION("the read-ahead switch l is gone: it stops the parsing") {
+        apply_from_path("upx-l4-c0-x");
+        CHECK(buddy_fatfs_name_cache == 1); // c0 after the unknown l is not applied
     }
 
     SECTION("a prefix before upx- is fine") {
@@ -216,7 +214,6 @@ TEST_CASE("per-upload metrics fit the 47 character limit") {
     timing.mkdir_req = timing.sync_req = timing.close_req = timing.rename_req = timing.sfn_req = huge;
     buddy_usb_stats.wait_timeouts = huge;
     buddy_fatfs_stats.nc_builds = buddy_fatfs_stats.nc_hits = buddy_fatfs_stats.nc_maybe = huge;
-    buddy_fatfs_stats.ra_reads = buddy_fatfs_stats.ra_hits = huge;
     record_timing();
     for (const char *name : { "upx_t", "upx_f", "upx_u", "upx_n", "upx_v", "upx_g", "upx_c" }) {
         auto m = last(name);
@@ -229,7 +226,7 @@ TEST_CASE("per-upload metrics fit the 47 character limit") {
     CHECK(last("upx_n")->value == " s=99999i,n=99999i,l=5i");
     CHECK(last("upx_v")->value == " c=99999i,a=99999i,b=99999i,p=99999i,f=99999i");
     CHECK(last("upx_g")->value == " m=99999i,y=99999i,c=99999i,r=99999i,s=99999i");
-    CHECK(last("upx_c")->value == " b=99999i,h=99999i,m=99999i,r=99999i,a=99999i");
+    CHECK(last("upx_c")->value == " b=99999i,h=99999i,m=99999i");
 }
 
 TEST_CASE("upx_c counts FatFs lookups since the upload started") {
@@ -238,16 +235,14 @@ TEST_CASE("upx_c counts FatFs lookups since the upload started") {
     buddy_usb_stats = {};
     buddy_fatfs_stats.nc_builds = 4;
     buddy_fatfs_stats.nc_hits = 10;
-    buddy_fatfs_stats.ra_hits = 0xFFFFFFF0u; // wraps during the upload
+    buddy_fatfs_stats.nc_maybe = 0xFFFFFFF0u; // wraps during the upload
     timing = {};
     timing.usb_at_start = UsbSnapshot::now();
     buddy_fatfs_stats.nc_builds = 5;
     buddy_fatfs_stats.nc_hits = 13;
-    buddy_fatfs_stats.nc_maybe = 2;
-    buddy_fatfs_stats.ra_reads = 7;
-    buddy_fatfs_stats.ra_hits = 0x10u;
+    buddy_fatfs_stats.nc_maybe = 0x10u;
     record_timing();
-    CHECK(last("upx_c")->value == " b=1i,h=3i,m=2i,r=7i,a=32i");
+    CHECK(last("upx_c")->value == " b=1i,h=3i,m=32i");
 }
 
 TEST_CASE("upx_u counts MSC wait timeouts since the upload started") {

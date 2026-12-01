@@ -5,7 +5,7 @@
 // that and later uploads (until the next "upx-" upload or a reboot), e.g.
 // "upx-q8-a0-w0-f0-s0-e0-foo.gcode" is the stock behaviour:
 //
-//   qN  nhttp upload queue cap, 1..17 (8 = stock, 17 = #5591 fix)
+//   qN  nhttp upload queue cap, 1..33 (8 = stock, 17 = #5591 fix, the boot value)
 //   aN  a1 = fix A (inbound ooseq caps 3 KB / 3 segs), a0 = stock (512 B / 1)
 //   wN  w1 = prepare the upload (name check + file create) on the async job
 //       worker instead of the tcpip thread; w0 = stock (synchronous)
@@ -54,18 +54,17 @@
 //       BelowNormal) and starve Connect. Watch the stp_stall metric
 //   jN  j1 = FatFs moves over runs of deleted directory entries in a sector
 //       without dir_next() (less CPU for each lookup); j0 = stock
-//   lN  FatFs directory read-ahead: sectors for each USB read while it walks a
-//       directory (l0 = stock, 2..8; never past the current cluster; 4 KB RAM)
 //   cN  c1 = FatFs name cache: hashes of all names of a directory that a lookup
 //       scanned to its end (the root and the last other directory, 1 KB RAM); a
 //       lookup of a name that is not there then does no USB read (name check,
-//       temp file, rename target); c0 = stock.
-//       j, l and c are for all files on the USB drive, not only uploads
+//       temp file, rename target); c0 = stock, c1 = the boot value.
+//       j and c are for all files on the USB drive, not only uploads
 //
 // Unknown letters stop the parsing. Defaults at boot: everything on, u8, m1024,
 // except the ones that change behaviour beyond uploads: k500, v1, h0, x8, o0,
-// y0, j0, l0, c0 (stock). q defaults to 33 (fits a 16 KB window of 512 B segments).
-// x/o/y are reported as "upx2", j/l/c as "upx3". Applied settings are reported as the "upx" metric;
+// y0, j0 (stock), and s0 (stock: s1 had no measured gain). c1: the name cache.
+// q17 (the #5591 fix; 33 fits a 16 KB window of 512 B segments, which gave no gain).
+// x/o/y are reported as "upx2", j/c as "upx3". Applied settings are reported as the "upx" metric;
 // per-upload timings as the "upx_t", "upx_f", "upx_u" and "upx_n" metrics (see
 // record_timing), USB I/O per second as "usb_io", "usb_io2", "usb_io3" (see
 // report_usb_io).
@@ -75,11 +74,11 @@
 
 namespace upload_experiment {
 
-inline size_t queue_cap = 33;
+inline size_t queue_cap = 17;
 inline bool ooseq_fix_a = true;
 inline bool async_prepare = true;
 inline bool name_check_in_memory = true;
-inline bool lockfree_drive_check = true;
+inline bool lockfree_drive_check = false;
 inline bool answer_expect_continue = true;
 inline bool finish_async = true;
 inline uint16_t advertised_mss = 1024;
@@ -147,8 +146,6 @@ struct UsbSnapshot {
     uint32_t nc_builds = 0;
     uint32_t nc_hits = 0;
     uint32_t nc_maybe = 0;
-    uint32_t ra_reads = 0;
-    uint32_t ra_hits = 0;
     static UsbSnapshot now();
 };
 

@@ -45,7 +45,7 @@ TEST_CASE("without diagnostics, upx switches change nothing") {
     using namespace upload_experiment;
     recorded_metrics.clear();
     apply_from_path("/usb/upx-q8-a0-w0-f0-s0-e0-d0-n0-p0-v0-r0-y1-x16-m1460-x.gcode");
-    CHECK(queue_cap == 33);
+    CHECK(queue_cap == 17);
     CHECK(ooseq_fix_a);
     CHECK(async_prepare);
     CHECK(finish_async);

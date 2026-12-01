@@ -34,28 +34,28 @@ enum class SweepDirection {
 ///   Returns the magnitudes of the up and down ramp of the measurement.
 ///
 /// The combined signal of a harmonic is the sum of both ramps of both
-/// directions. Its length is given by the forward (Up) direction.
+/// directions. Its length is given by the forward (Up) direction. Each
+/// direction is captured and analysed for all harmonics before the next
+/// direction is captured, so only one measurement is in memory at a time.
 template <typename Measurement, typename Magnitudes, typename Error, std::size_t N, typename Capture, typename Analyse>
 std::expected<std::vector<HarmonicT<Magnitudes>>, Error> combine_speed_sweeps(
     const std::bitset<N> &enabled_harmonics, Capture &&capture, Analyse &&analyse) {
-    Measurement forward;
-    if (auto res = capture(SweepDirection::Up, forward); !res) {
-        return std::unexpected(res.error());
-    }
-    Measurement backward;
-    if (auto res = capture(SweepDirection::Down, backward); !res) {
-        return std::unexpected(res.error());
-    }
-
     std::vector<HarmonicT<Magnitudes>> harmonic_signals;
-    for (int harmonic = 1; harmonic <= static_cast<int>(N); harmonic++) {
-        if (!enabled_harmonics[harmonic - 1]) {
-            continue;
+    for (SweepDirection dir : { SweepDirection::Up, SweepDirection::Down }) {
+        // Only one measurement is alive at a time: the samples of a direction
+        // are freed before the next capture. They are the largest allocation
+        // of the calibration (about 15 KB per direction on the CORE One L).
+        Measurement measurement;
+        if (auto res = capture(dir, measurement); !res) {
+            return std::unexpected(res.error());
         }
 
-        Magnitudes combined;
-        for (SweepDirection dir : { SweepDirection::Up, SweepDirection::Down }) {
-            const Measurement &measurement = dir == SweepDirection::Up ? forward : backward;
+        std::size_t signal_idx = 0;
+        for (int harmonic = 1; harmonic <= static_cast<int>(N); harmonic++) {
+            if (!enabled_harmonics[harmonic - 1]) {
+                continue;
+            }
+
             auto analysis = analyse(measurement, dir, harmonic);
             if (!analysis) {
                 return std::unexpected(analysis.error());
@@ -63,16 +63,16 @@ std::expected<std::vector<HarmonicT<Magnitudes>>, Error> combine_speed_sweeps(
             const auto &[up, down] = *analysis;
 
             if (dir == SweepDirection::Up) {
-                combined.resize(up.size());
+                harmonic_signals.emplace_back(harmonic, Magnitudes {});
+                harmonic_signals.back().value.resize(up.size());
             }
 
+            Magnitudes &combined = harmonic_signals[signal_idx++].value;
             const std::size_t samples = std::min(combined.size(), up.size());
             for (std::size_t i = 0; i < samples; i++) {
                 combined[i] += up[i] + down[i];
             }
         }
-
-        harmonic_signals.emplace_back(harmonic, std::move(combined));
     }
     return harmonic_signals;
 }

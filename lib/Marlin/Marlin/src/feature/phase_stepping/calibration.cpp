@@ -2,6 +2,7 @@
 #include "axes.hpp"
 #include "phase_stepping.hpp"
 #include "calibration_config.hpp"
+#include "speed_sweep.hpp"
 #include "i18n.h"
 
 #include <bsod/bsod.h>
@@ -205,12 +206,6 @@ struct HarmonicPeak {
     }
 };
 
-template <typename T>
-struct HarmonicT {
-    int harmonic = 0;
-    T value = {};
-};
-
 struct MotionCharacteristics {
     float revs;
     float duration;
@@ -244,11 +239,6 @@ struct CalibrationSweep {
             mag_to_fixed(mag_end - mag_start)
         };
     }
-};
-
-enum class SweepDirection {
-    Up,
-    Down
 };
 
 struct MagCalibResult {
@@ -1388,6 +1378,18 @@ static void debug_dump_param_search(int harmonic, const SweepParams &params, int
 #endif
 }
 
+// One captured speed sweep. The signal is a view into the samples, so the
+// measurement is filled in place and never copied or moved.
+struct SpeedSweepMeasurement {
+    SignalContainer samples;
+    SamplesAnnotation annotation {};
+    std::optional<SignalView> signal;
+
+    SpeedSweepMeasurement() = default;
+    SpeedSweepMeasurement(const SpeedSweepMeasurement &) = delete;
+    SpeedSweepMeasurement &operator=(const SpeedSweepMeasurement &) = delete;
+};
+
 // Analyze the motor and measure the best calibration speeds for each harmonic
 // Returns a vector of harmonic frequencies and their corresponding speeds or an
 // error message if the calibration failed.
@@ -1409,84 +1411,63 @@ measure_calibration_speeds(AxisEnum axis, const AxisCalibrationConfig &calibrati
 
     move_to_measurement_start(axis, move_characteristics);
 
-    // First, capture the speed sweep there and back
-    SignalContainer forward_samples;
-    forward_samples.reserve(static_cast<size_t>(MAX_ACC_SAMPLING_RATE * SAMPLE_BUFFER_MARGIN * move_characteristics.duration));
-    auto forward_annotation = capture_speed_sweep_samples(axis,
-        start_speed, end_speed, calibration_config.max_movement_revs,
-        [&](const auto &sample) {
-            forward_samples.push_back(sample);
-        });
+    // The time step of the analysis is derived from the forward measurement
+    // and is the same for both directions.
+    float time_step = 0;
+    auto capture = [&](SweepDirection dir, SpeedSweepMeasurement &measurement) -> std::expected<void, CalibrateAxisError> {
+        const bool forward = dir == SweepDirection::Up;
+        auto &samples = measurement.samples;
+        samples.reserve(static_cast<size_t>(MAX_ACC_SAMPLING_RATE * SAMPLE_BUFFER_MARGIN * move_characteristics.duration));
+        const auto annotation = capture_speed_sweep_samples(axis,
+            start_speed, end_speed, forward ? calibration_config.max_movement_revs : -calibration_config.max_movement_revs,
+            [&](const auto &sample) {
+                samples.push_back(sample);
+            });
+        measurement.annotation = annotation;
 
-    if (!forward_annotation.movement_ok || forward_annotation.accel_error != accelerometer::Error::none) {
-        log_error(PhaseStepping, "Speed sweep movement failed: acc_error %u, movement_ok %d",
-            static_cast<unsigned>(forward_annotation.accel_error), forward_annotation.movement_ok);
-        return std::unexpected(CalibrateAxisError::speed_sweep_movement_failed);
-    }
-    ABORT_CHECK();
-    auto forward_signal = locate_signal(forward_annotation, forward_samples);
-    debug_dump_raw_measurement("forward", forward_samples, forward_annotation, forward_signal);
-    debug_assert(forward_signal.size() != 0);
-    ABORT_CHECK();
-
-    SignalContainer backward_samples;
-    backward_samples.reserve(static_cast<size_t>(MAX_ACC_SAMPLING_RATE * SAMPLE_BUFFER_MARGIN * move_characteristics.duration));
-    auto backward_annotation = capture_speed_sweep_samples(axis,
-        start_speed, end_speed, -calibration_config.max_movement_revs,
-        [&](const auto &sample) {
-            backward_samples.push_back(sample);
-        });
-
-    if (!backward_annotation.movement_ok || backward_annotation.accel_error != accelerometer::Error::none) {
-        log_error(PhaseStepping, "Speed sweep movement failed: acc_error %u, movement_ok %d",
-            static_cast<unsigned>(backward_annotation.accel_error), backward_annotation.movement_ok);
-        return std::unexpected(CalibrateAxisError::speed_sweep_movement_failed);
-    }
-    ABORT_CHECK();
-    auto backward_signal = locate_signal(backward_annotation, backward_samples);
-    debug_dump_raw_measurement("backward", backward_samples, backward_annotation, backward_signal);
-    debug_assert(backward_signal.size() != 0);
-    ABORT_CHECK();
-
-    // Then construct a combined signal for each harmonic from all measurements
-    std::vector<HarmonicT<MagnitudeContainer>> harmonic_signals;
-    for (int harmonic = 1; harmonic <= opts::CORRECTION_HARMONICS; harmonic++) {
-        if (!calibration_config.enabled_harmonics[harmonic - 1]) {
-            continue;
+        if (!annotation.movement_ok || annotation.accel_error != accelerometer::Error::none) {
+            log_error(PhaseStepping, "Speed sweep movement failed: acc_error %u, movement_ok %d",
+                static_cast<unsigned>(annotation.accel_error), annotation.movement_ok);
+            return std::unexpected(CalibrateAxisError::speed_sweep_movement_failed);
         }
+        ABORT_CHECK();
+        const auto &signal = measurement.signal.emplace(locate_signal(annotation, samples));
+        debug_dump_raw_measurement(forward ? "forward" : "backward", samples, annotation, signal);
+        debug_assert(signal.size() != 0);
+        ABORT_CHECK();
 
-        MagnitudeContainer combined;
-        const float window_size = calibration_config.analysis_window_size_seconds;
-        const int ramp_samples = forward_signal.size() / 2;
-        const float time_step = ramp_samples / forward_annotation.sampling_freq / calibration_config.speed_sweep_bins;
-        for (SweepDirection dir : { SweepDirection::Up, SweepDirection::Down }) {
-            const auto &signal = dir == SweepDirection::Up ? forward_signal : backward_signal;
-            const auto &annotation = dir == SweepDirection::Up ? forward_annotation : backward_annotation;
-
-            auto [up_analysis, down_analysis] = motor_speed_dft_sweep(
-                signal, annotation.sampling_freq, start_speed, end_speed,
-                get_motor_steps(axis), harmonic, window_size, time_step);
-            debug_assert(!up_analysis.samples.empty());
-
-            ABORT_CHECK();
-
-            debug_dump_dft_sweep_result("up", harmonic, dir == SweepDirection::Down, up_analysis);
-            debug_dump_dft_sweep_result("down", harmonic, dir == SweepDirection::Down, down_analysis);
-
-            if (dir == SweepDirection::Up) {
-                combined.resize(up_analysis.samples.size());
-            }
-
-            int samples = std::min(combined.size(), up_analysis.samples.size());
-            for (int i = 0; i < samples; i++) {
-                combined[i] += up_analysis.samples[i] + down_analysis.samples[i];
-            }
+        if (forward) {
+            const int ramp_samples = signal.size() / 2;
+            time_step = ramp_samples / annotation.sampling_freq / calibration_config.speed_sweep_bins;
         }
+        return {};
+    };
+
+    auto analyse = [&](const SpeedSweepMeasurement &measurement, SweepDirection dir, int harmonic) -> std::expected<std::array<MagnitudeContainer, 2>, CalibrateAxisError> {
+        auto [up_analysis, down_analysis] = motor_speed_dft_sweep(
+            *measurement.signal, measurement.annotation.sampling_freq, start_speed, end_speed,
+            get_motor_steps(axis), harmonic, calibration_config.analysis_window_size_seconds, time_step);
+        debug_assert(!up_analysis.samples.empty());
 
         ABORT_CHECK();
 
-        debug_assert(!combined.empty());
-        harmonic_signals.emplace_back(harmonic, std::move(combined));
+        debug_dump_dft_sweep_result("up", harmonic, dir == SweepDirection::Down, up_analysis);
+        debug_dump_dft_sweep_result("down", harmonic, dir == SweepDirection::Down, down_analysis);
+
+        return std::array { std::move(up_analysis.samples), std::move(down_analysis.samples) };
+    };
+
+    // Capture the speed sweep there and back and construct a combined signal
+    // for each harmonic from all measurements
+    auto combined = combine_speed_sweeps<SpeedSweepMeasurement, MagnitudeContainer, CalibrateAxisError>(
+        calibration_config.enabled_harmonics, capture, analyse);
+    if (!combined) {
+        return std::unexpected(combined.error());
+    }
+    ABORT_CHECK();
+    const auto &harmonic_signals = *combined;
+    for ([[maybe_unused]] const auto &signal : harmonic_signals) {
+        debug_assert(!signal.value.empty());
     }
 
     // Locate the peak positions

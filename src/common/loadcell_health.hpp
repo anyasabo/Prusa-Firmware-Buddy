@@ -67,7 +67,7 @@ public:
     static constexpr uint32_t overload_timeout_us = 2'000'000;
 
     /// Record a valid raw sample. Call only from the sample ISR (one writer).
-    /// Outside high precision mode and after a tare, a larger tared load [g] for implausible_timeout_us is an
+    /// Outside high precision mode and after a tare, a larger tared load [g] for overload_timeout_us is an
     /// overload: a real push on the nozzle, or separated bridge wires.
     /// The self test accepts a tap of 500 to 2000 g. FailureOnLoadAboveEnforcer uses 3000 g during probe moves.
     /// The nozzle cooling from 170 to 35 degC moved the load by about -570 g on a CORE One L.
@@ -149,29 +149,6 @@ private:
     uint32_t valid_since_us { 0 };
     uint32_t change_since_us { 0 };
     uint32_t load_ok_since_us { 0 };
-};
-
-/// Decides when the caller reports an overload (a log line and a metric record): once for each time that the
-/// overload stops a print. Call update() in each check, with the fault and with the printing state.
-/// An overload that starts while no print runs (for example in a pause, or during M600) is reported when the
-/// print runs again. A resume while the overload continues gives a new report and a new pause.
-class OverloadReport {
-public:
-    /// @return True if the caller must report now
-    bool update(LoadcellHealth::Fault fault, bool printing) {
-        if (fault != LoadcellHealth::Fault::overload || !printing) {
-            reported = false;
-            return false;
-        }
-        if (reported) {
-            return false;
-        }
-        reported = true;
-        return true;
-    }
-
-private:
-    bool reported { false };
 };
 
 } // namespace buddy

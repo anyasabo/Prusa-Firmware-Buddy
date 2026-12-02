@@ -3,7 +3,6 @@
 
 using buddy::LoadcellHealth;
 using Fault = LoadcellHealth::Fault;
-using buddy::OverloadReport;
 
 namespace {
 
@@ -240,23 +239,4 @@ TEST_CASE("loadcell_health: no_samples has priority over overload") {
     // No sample: no counter moves, so all the time limits run. The first limit is no_samples.
     CHECK(rig.run(3'000'000, [] { return Maybe { false, 0 }; }) == Fault::no_samples);
     CHECK(rig.health.check(rig.now_us) == Fault::no_samples);
-}
-
-TEST_CASE("loadcell_health: OverloadReport reports once for each stop of a print") {
-    OverloadReport report;
-    // No report without an overload, or without a print
-    CHECK_FALSE(report.update(Fault::none, true));
-    CHECK_FALSE(report.update(Fault::overload, false));
-    // An overload that started while no print ran is reported when the print runs
-    CHECK(report.update(Fault::overload, true));
-    // Not again while the print pauses (Pausing_WaitIdle is a printing state)
-    CHECK_FALSE(report.update(Fault::overload, true));
-    // Paused, the overload continues, then a resume: a new report and a new pause
-    CHECK_FALSE(report.update(Fault::overload, false));
-    CHECK(report.update(Fault::overload, true));
-    // The overload ends, then a new one: a new report
-    CHECK_FALSE(report.update(Fault::none, true));
-    CHECK(report.update(Fault::overload, true));
-    // A sensor fault is not an overload report
-    CHECK_FALSE(report.update(Fault::implausible_value, true));
 }

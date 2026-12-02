@@ -427,7 +427,6 @@ bool Loadcell::check_health(bool printing) {
     using Fault = buddy::LoadcellHealth::Fault;
     const Fault fault = health.check(ticks_us());
     health_fault.store(fault);
-    const bool report_overload = overload_report.update(fault, printing);
 
     if (fault == Fault::none || !printing) {
         return false;
@@ -448,15 +447,7 @@ bool Loadcell::check_health(bool printing) {
         break;
     case Fault::overload:
         // The sensor works, but the load is too large: a lump of filament under the nozzle, a crash, or separated
-        // bridge wires. Not a redscreen: the caller pauses the print, and the print, the heaters and the network stay.
-        // The person examines the nozzle and the cable, then resumes or stops.
-        // Limit: a pause lets the planner finish its queued moves before it parks the head (up to BLOCK_BUFFER_SIZE
-        // blocks), so the nozzle can continue to push for some seconds. The redscreen stopped the motion at once.
-        if (report_overload) {
-            const float load_g = get_tared_z_load(health.get_last_raw(), scale, offset);
-            log_warning(Loadcell, "Overload: tared load %.0f g for %" PRIu32 " ms, last %" PRId32 ", offset %" PRId32, static_cast<double>(load_g), buddy::LoadcellHealth::overload_timeout_us / 1000, health.get_last_raw(), offset);
-            metric_record_float(&metric_loadcell_overload, load_g);
-        }
+        // bridge wires. Not a redscreen: the caller pauses the print and calls report_overload().
         return true;
     case Fault::no_samples:
         log_error(Loadcell, "No sample for %" PRIu32 " ms", buddy::LoadcellHealth::sample_timeout_us / 1000);
@@ -466,6 +457,12 @@ bool Loadcell::check_health(bool printing) {
         fatal_error(ErrCode::ERR_SYSTEM_LOADCELL_INFINITE_LOAD);
     }
     return false;
+}
+
+void Loadcell::report_overload() {
+    const float load_g = get_tared_z_load(health.get_last_raw(), scale, offset);
+    log_warning(Loadcell, "Overload: tared load %.0f g for %" PRIu32 " ms, last %" PRId32 ", offset %" PRId32, static_cast<double>(load_g), buddy::LoadcellHealth::overload_timeout_us / 1000, health.get_last_raw(), offset);
+    metric_record_float(&metric_loadcell_overload, load_g);
 }
 #endif
 

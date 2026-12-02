@@ -146,6 +146,9 @@ public:
     ///         Then the caller pauses the print. It stays true while the overload continues.
     [[nodiscard]] bool check_health(bool printing);
 
+    /// Log the overload load and record it in the metric lc_ovl. Call once for each pause that check_health() causes.
+    void report_overload();
+
     /// True if the last check_health() found no new sample for LoadcellHealth::sample_timeout_us.
     bool samples_stale() const { return health_fault.load() == buddy::LoadcellHealth::Fault::no_samples; }
 #endif
@@ -422,8 +425,6 @@ private:
     /// Health checks of the sample stream: fed from the ISR, evaluated by check_health()
     buddy::LoadcellHealth health;
     std::atomic<buddy::LoadcellHealth::Fault> health_fault { buddy::LoadcellHealth::Fault::none };
-    /// Used only by check_health()
-    buddy::OverloadReport overload_report;
     static_assert(std::atomic<buddy::LoadcellHealth::Fault>::is_always_lock_free);
 
     /// True after a tare completed: then offset is the untared value at zero load

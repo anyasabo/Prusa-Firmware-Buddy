@@ -2101,4 +2101,4 @@ Errors:
     id: "LOADCELL_OVERLOAD"
     type: "CONNECT"
     gui_layout: "warning_dialog"
-    approved: true
+    approved: false

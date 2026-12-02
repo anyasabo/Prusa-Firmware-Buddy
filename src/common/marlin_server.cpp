@@ -974,7 +974,13 @@ static void cycle() {
     // A fault while paused raises it when the print continues. During Load_unload (M600, runout), a person
     // can push on the nozzle or the filament (same exemption as for the emergency stop above).
     // An overload (the sensor works, the load is too large) pauses the print with a warning instead of a redscreen.
-    if (loadcell.check_health(is_printing_state(server.print_state) && !fsm_states.is_active(ClientFSM::Load_unload))) {
+    // print_pause() changes only Printing and Finishing_WaitIdle. Thus report only there: one report for each pause.
+    // Pausing_WaitIdle is a printing state too, and the overload can continue while the planner finishes the queued
+    // moves. Limit: those moves and the rest of the current G-code run before the head parks, so the nozzle can
+    // continue to push for some seconds. The redscreen stopped the motion at once.
+    if (loadcell.check_health(is_printing_state(server.print_state) && !fsm_states.is_active(ClientFSM::Load_unload))
+        && (server.print_state == State::Printing || server.print_state == State::Finishing_WaitIdle)) {
+        loadcell.report_overload();
         set_warning(WarningType::LoadcellOverload);
         print_pause();
     }

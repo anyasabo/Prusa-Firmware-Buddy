@@ -316,9 +316,15 @@ private:
             netifapi_dhcp_inform(&iface.dev);
             break;
         }
-        default:;
-            // The device got turned off in the meantime/was off to start
-            // with. Leave it be.
+        default:
+            // The device is off: its flag is off, or it is not the active
+            // interface. set_down() keeps a static address (dhcp_stop()
+            // clears only an address from DHCP), and reconfigure() calls
+            // set_up() on each interface that is not the ESP. Thus clear the
+            // address here. ip4_route() and ARP do not use a netif without
+            // an address, so the printer is not on the network twice.
+            netifapi_netif_set_addr(&iface.dev, IP4_ADDR_ANY4, IP4_ADDR_ANY4, IP4_ADDR_ANY4);
+            break;
         }
     }
 

@@ -120,7 +120,7 @@ typedef struct bridgeif_private_s {
 } bridgeif_private_t;
 
 /* netif data index to get the bridge on input */
-static u8_t bridgeif_netif_client_id = 0xff;
+u8_t bridgeif_netif_client_id = 0xff;
 
 /**
  * @ingroup bridgeif
@@ -299,16 +299,9 @@ bridgeif_output(struct netif *netif, struct pbuf *p)
 {
   err_t err;
   bridgeif_private_t *br = (bridgeif_private_t *)netif->state;
-  bridgeif_portmask_t dstports;
   struct eth_addr *dst = (struct eth_addr *)(p->payload);
 
-  /* This pbuf is being sent by the bridge's own IP stack (e.g. an ICMP echo
-   * reply built in-place over the RX pbuf), not forwarded from a port. Clear
-   * any stale rx-port hint left over from ingress, or bridgeif_send_to_port()'s
-   * loop-prevention check mistakes it for a loop and silently drops it. */
-  p->if_idx = NETIF_NO_INDEX;
-
-  dstports = bridgeif_find_dst_ports(br, dst);
+  bridgeif_portmask_t dstports = bridgeif_find_dst_ports(br, dst);
   err = bridgeif_send_to_ports(br, p, dstports);
 
   MIB2_STATS_NETIF_ADD(netif, ifoutoctets, p->tot_len);
@@ -428,7 +421,7 @@ bridgeif_init(struct netif *netif)
   LWIP_ASSERT("bridgeif needs an input callback", (netif->input != NULL));
 #if !BRIDGEIF_PORT_NETIFS_OUTPUT_DIRECT
   if (netif->input == tcpip_input) {
-    LWIP_DEBUGF(BRIDGEIF_DEBUG | LWIP_DBG_ON, ("bridgeif does not need tcpip_input, use netif_input/ethernet_input instead\n"));
+    LWIP_DEBUGF(BRIDGEIF_DEBUG | LWIP_DBG_ON, ("bridgeif does not need tcpip_input, use netif_input/ethernet_input instead"));
   }
 #endif
 

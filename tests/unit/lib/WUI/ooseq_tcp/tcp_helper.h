@@ -70,9 +70,6 @@ void test_tcp_free_tx_packets(struct test_tcp_txcounters *txcounters);
 struct pbuf *tcp_create_segment(ip_addr_t *src_ip, ip_addr_t *dst_ip,
     u16_t src_port, u16_t dst_port, void *data, size_t data_len,
     u32_t seqno, u32_t ackno, u8_t headerflags);
-struct pbuf *tcp_create_segment_wnd(ip_addr_t *src_ip, ip_addr_t *dst_ip,
-    u16_t src_port, u16_t dst_port, void *data, size_t data_len,
-    u32_t seqno, u32_t ackno, u8_t headerflags, u16_t wnd);
 void tcp_set_state(struct tcp_pcb *pcb, enum tcp_state state, const ip_addr_t *local_ip,
     const ip_addr_t *remote_ip, u16_t local_port, u16_t remote_port);
 void test_tcp_counters_err(void *arg, err_t err);

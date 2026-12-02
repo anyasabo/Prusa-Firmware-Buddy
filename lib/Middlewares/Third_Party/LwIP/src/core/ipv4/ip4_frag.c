@@ -106,8 +106,8 @@ PACK_STRUCT_END
 #endif
 
 #define IP_ADDRESSES_AND_ID_MATCH(iphdrA, iphdrB)  \
-  (ip4_addr_eq(&(iphdrA)->src, &(iphdrB)->src) && \
-   ip4_addr_eq(&(iphdrA)->dest, &(iphdrB)->dest) && \
+  (ip4_addr_cmp(&(iphdrA)->src, &(iphdrB)->src) && \
+   ip4_addr_cmp(&(iphdrA)->dest, &(iphdrB)->dest) && \
    IPH_ID(iphdrA) == IPH_ID(iphdrB)) ? 1 : 0
 
 /* global variables */
@@ -175,21 +175,19 @@ ip_reass_free_complete_datagram(struct ip_reassdata *ipr, struct ip_reassdata *p
 
   MIB2_STATS_INC(mib2.ipreasmfails);
 #if LWIP_ICMP
-  if (ipr->p != NULL) {
-    iprh = (struct ip_reass_helper *)ipr->p->payload;
-    if (iprh->start == 0) {
-      /* The first fragment was received, send ICMP time exceeded. */
-      /* First, de-queue the first pbuf from r->p. */
-      p = ipr->p;
-      ipr->p = iprh->next_pbuf;
-      /* Then, copy the original header into it. */
-      SMEMCPY(p->payload, &ipr->iphdr, IP_HLEN);
-      icmp_time_exceeded(p, ICMP_TE_FRAG);
-      clen = pbuf_clen(p);
-      LWIP_ASSERT("pbufs_freed + clen <= 0xffff", pbufs_freed + clen <= 0xffff);
-      pbufs_freed = (u16_t)(pbufs_freed + clen);
-      pbuf_free(p);
-    }
+  iprh = (struct ip_reass_helper *)ipr->p->payload;
+  if (iprh->start == 0) {
+    /* The first fragment was received, send ICMP time exceeded. */
+    /* First, de-queue the first pbuf from r->p. */
+    p = ipr->p;
+    ipr->p = iprh->next_pbuf;
+    /* Then, copy the original header into it. */
+    SMEMCPY(p->payload, &ipr->iphdr, IP_HLEN);
+    icmp_time_exceeded(p, ICMP_TE_FRAG);
+    clen = pbuf_clen(p);
+    LWIP_ASSERT("pbufs_freed + clen <= 0xffff", pbufs_freed + clen <= 0xffff);
+    pbufs_freed = (u16_t)(pbufs_freed + clen);
+    pbuf_free(p);
   }
 #endif /* LWIP_ICMP */
 
@@ -851,7 +849,7 @@ ip4_frag(struct pbuf *p, struct netif *netif, const ip4_addr_t *dest)
 #endif /* LWIP_NETIF_TX_SINGLE_PBUF */
 
     /* Correct header */
-    last = (left <= fragsize);
+    last = (left <= netif->mtu - IP_HLEN);
 
     /* Set new offset and MF flag */
     tmp = (IP_OFFMASK & (ofo));

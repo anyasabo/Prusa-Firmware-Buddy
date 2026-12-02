@@ -50,7 +50,7 @@ void tcp_remove_all(void) {
 }
 
 /** Create a TCP segment usable for passing to tcp_input */
-struct pbuf *
+static struct pbuf *
 tcp_create_segment_wnd(ip_addr_t *src_ip, ip_addr_t *dst_ip,
     u16_t src_port, u16_t dst_port, void *data, size_t data_len,
     u32_t seqno, u32_t ackno, u8_t headerflags, u16_t wnd) {

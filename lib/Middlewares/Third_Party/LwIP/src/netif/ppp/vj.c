@@ -15,7 +15,7 @@
  * from this software without specific prior written permission.
  * THIS SOFTWARE IS PROVIDED ``AS IS'' AND WITHOUT ANY EXPRESS OR
  * IMPLIED WARRANTIES, INCLUDING, WITHOUT LIMITATION, THE IMPLIED
- * WARRANTIES OF MERCHANTABILITY AND FITNESS FOR A PARTICULAR PURPOSE.
+ * WARRANTIES OF MERCHANTIBILITY AND FITNESS FOR A PARTICULAR PURPOSE.
  *
  * Van Jacobson (van@helios.ee.lbl.gov), Dec 31, 1989:
  *   Initial distribution.
@@ -151,7 +151,7 @@ PACK_STRUCT_END
 
 /*
  * vj_compress_tcp - Attempt to do Van Jacobson header compression on a
- * packet.  This assumes that pb, *pb and comp are not null and that the first
+ * packet.  This assumes that nb and comp are not null and that the first
  * buffer of the chain contains a valid IP header.
  * Return the VJ type code indicating whether or not the packet was
  * compressed.
@@ -187,11 +187,6 @@ vj_compress_tcp(struct vjcompress *comp, struct pbuf **pb)
   if ((IPH_OFFSET(ip) & PP_HTONS(0x3fff)) || np->tot_len < 40) {
     return (TYPE_IP);
   }
-  /* Verify that the IP header length plus a minimum TCP header fit in the
-   * first pbuf BEFORE dereferencing the TCP header pointer. */
-  if (np->len < (u16_t)((ilen << 2) + sizeof(struct tcp_hdr))) {
-    return (TYPE_IP);
-  }
   th = (struct tcp_hdr *)&((struct vj_u32_t*)ip)[ilen];
   if ((TCPH_FLAGS(th) & (TCP_SYN|TCP_FIN|TCP_RST|TCP_ACK)) != TCP_ACK) {
     return (TYPE_IP);
@@ -223,8 +218,8 @@ vj_compress_tcp(struct vjcompress *comp, struct pbuf **pb)
    * again & we don't have to do any reordering if it's used.
    */
   INCR(vjs_packets);
-  if (!ip4_addr_eq(&ip->src, &cs->cs_ip.src)
-      || !ip4_addr_eq(&ip->dest, &cs->cs_ip.dest)
+  if (!ip4_addr_cmp(&ip->src, &cs->cs_ip.src)
+      || !ip4_addr_cmp(&ip->dest, &cs->cs_ip.dest)
       || (*(struct vj_u32_t*)th).v != (((struct vj_u32_t*)&cs->cs_ip)[IPH_HL(&cs->cs_ip)]).v) {
     /*
      * Wasn't the first -- search for it.
@@ -244,8 +239,8 @@ vj_compress_tcp(struct vjcompress *comp, struct pbuf **pb)
     do {
       lcs = cs; cs = cs->cs_next;
       INCR(vjs_searches);
-      if (ip4_addr_eq(&ip->src, &cs->cs_ip.src)
-          && ip4_addr_eq(&ip->dest, &cs->cs_ip.dest)
+      if (ip4_addr_cmp(&ip->src, &cs->cs_ip.src)
+          && ip4_addr_cmp(&ip->dest, &cs->cs_ip.dest)
           && (*(struct vj_u32_t*)th).v == (((struct vj_u32_t*)&cs->cs_ip)[IPH_HL(&cs->cs_ip)]).v) {
         goto found;
       }
@@ -414,7 +409,7 @@ vj_compress_tcp(struct vjcompress *comp, struct pbuf **pb)
     hlen -= deltaS + 4;
     if (pbuf_remove_header(np, hlen)){
       /* Can we cope with this failing?  Just assert for now */
-      LWIP_ASSERT("pbuf_remove_header failed", 0);
+      LWIP_ASSERT("pbuf_remove_header failed\n", 0);
     }
     cp = (u8_t*)np->payload;
     *cp++ = (u8_t)(changes | NEW_C);
@@ -423,7 +418,7 @@ vj_compress_tcp(struct vjcompress *comp, struct pbuf **pb)
     hlen -= deltaS + 3;
     if (pbuf_remove_header(np, hlen)) {
       /* Can we cope with this failing?  Just assert for now */
-      LWIP_ASSERT("pbuf_remove_header failed", 0);
+      LWIP_ASSERT("pbuf_remove_header failed\n", 0);
     }
     cp = (u8_t*)np->payload;
     *cp++ = (u8_t)changes;
@@ -626,7 +621,7 @@ vj_uncompress_tcp(struct pbuf **nb, struct vjcompress *comp)
   /* Remove the compressed header and prepend the uncompressed header. */
   if (pbuf_remove_header(n0, vjlen)) {
     /* Can we cope with this failing?  Just assert for now */
-    LWIP_ASSERT("pbuf_remove_header failed", 0);
+    LWIP_ASSERT("pbuf_remove_header failed\n", 0);
     goto bad;
   }
 
@@ -649,7 +644,7 @@ vj_uncompress_tcp(struct pbuf **nb, struct vjcompress *comp)
 
     if (pbuf_remove_header(np, cs->cs_hlen)) {
       /* Can we cope with this failing?  Just assert for now */
-      LWIP_ASSERT("pbuf_remove_header failed", 0);
+      LWIP_ASSERT("pbuf_remove_header failed\n", 0);
       goto bad;
     }
 

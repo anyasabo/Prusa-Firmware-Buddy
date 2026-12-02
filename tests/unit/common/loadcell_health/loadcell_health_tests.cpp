@@ -3,6 +3,7 @@
 
 using buddy::LoadcellHealth;
 using Fault = LoadcellHealth::Fault;
+using buddy::OverloadReport;
 
 namespace {
 
@@ -210,4 +211,52 @@ TEST_CASE("loadcell_health: load_plausible") {
     CHECK(LH::load_plausible(21'000.f, true, true));
     // Before the first tare, the offset is 0: the untared value of a connected load cell can be -21 kg
     CHECK(LH::load_plausible(-21'000.f, false, false));
+}
+
+TEST_CASE("loadcell_health: overload first, then a constant raw value raises implausible_value") {
+    Rig rig;
+    REQUIRE(rig.run(1'000'000, [&] { return Maybe { true, rig.noisy() }; }) == Fault::none);
+    // 1 s of a large load from a working sensor ...
+    REQUIRE(rig.run(1'000'000, [&] { return Maybe { true, rig.noisy() + 300'000, false }; }) == Fault::none);
+    // ... then the raw value freezes. The overload limit is over first ...
+    CHECK(rig.run(1'100'000, [] { return Maybe { true, 300'000, false }; }) == Fault::overload);
+    // ... and when the raw limit is over too, the broken sensor wins.
+    rig.run(1'000'000, [] { return Maybe { true, 300'000, false }; });
+    CHECK(rig.health.check(rig.now_us) == Fault::implausible_value);
+}
+
+TEST_CASE("loadcell_health: one plausible sample restarts the overload time") {
+    // A load near the limit: each 1.5 s, one sample is under the limit
+    Rig rig;
+    for (int i = 0; i < 10; ++i) {
+        CHECK(rig.run(1'500'000, [&] { return Maybe { true, rig.noisy(), false }; }) == Fault::none);
+        rig.health.feed(rig.noisy(), true);
+    }
+}
+
+TEST_CASE("loadcell_health: no_samples has priority over overload") {
+    Rig rig;
+    REQUIRE(rig.run(1'000'000, [&] { return Maybe { true, rig.noisy() }; }) == Fault::none);
+    // No sample: no counter moves, so all the time limits run. The first limit is no_samples.
+    CHECK(rig.run(3'000'000, [] { return Maybe { false, 0 }; }) == Fault::no_samples);
+    CHECK(rig.health.check(rig.now_us) == Fault::no_samples);
+}
+
+TEST_CASE("loadcell_health: OverloadReport reports once for each stop of a print") {
+    OverloadReport report;
+    // No report without an overload, or without a print
+    CHECK_FALSE(report.update(Fault::none, true));
+    CHECK_FALSE(report.update(Fault::overload, false));
+    // An overload that started while no print ran is reported when the print runs
+    CHECK(report.update(Fault::overload, true));
+    // Not again while the print pauses (Pausing_WaitIdle is a printing state)
+    CHECK_FALSE(report.update(Fault::overload, true));
+    // Paused, the overload continues, then a resume: a new report and a new pause
+    CHECK_FALSE(report.update(Fault::overload, false));
+    CHECK(report.update(Fault::overload, true));
+    // The overload ends, then a new one: a new report
+    CHECK_FALSE(report.update(Fault::none, true));
+    CHECK(report.update(Fault::overload, true));
+    // A sensor fault is not an overload report
+    CHECK_FALSE(report.update(Fault::implausible_value, true));
 }

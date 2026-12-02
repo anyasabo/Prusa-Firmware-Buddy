@@ -422,6 +422,8 @@ private:
     /// Health checks of the sample stream: fed from the ISR, evaluated by check_health()
     buddy::LoadcellHealth health;
     std::atomic<buddy::LoadcellHealth::Fault> health_fault { buddy::LoadcellHealth::Fault::none };
+    /// Used only by check_health()
+    buddy::OverloadReport overload_report;
     static_assert(std::atomic<buddy::LoadcellHealth::Fault>::is_always_lock_free);
 
     /// True after a tare completed: then offset is the untared value at zero load

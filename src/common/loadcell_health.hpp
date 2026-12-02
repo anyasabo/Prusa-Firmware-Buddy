@@ -24,7 +24,8 @@ namespace buddy {
 ///     the raw value went from about -1.1M counts (-21 kg untared) to about -4500 counts with
 ///     the normal noise. After the tare, this is a load of about +21 kg.
 ///   The caller can pause on overload: a pause stops the motion, and the person can examine the
-///   nozzle and the cable. A raw fault has priority over overload.
+///   nozzle and the cable. If both time limits are over in the same check, the raw fault wins. If the
+///   overload starts first, check() reports overload until the raw limit is over too.
 ///   Not caught: a separation before the tare. The tare then hides the offset, and the open input
 ///   gives noise like a bridge. Only a stored reference of the untared value can catch that.
 ///
@@ -61,6 +62,9 @@ public:
     /// 2 s is approximately 600 samples. Recorded probe data has a noise of 178 counts RMS and no two
     /// equal consecutive samples (tests/unit/common/probe_analysis/probes).
     static constexpr uint32_t implausible_timeout_us = 2'000'000;
+
+    /// A load above max_plausible_load_g for a shorter time is not an overload (for example a short crash).
+    static constexpr uint32_t overload_timeout_us = 2'000'000;
 
     /// Record a valid raw sample. Call only from the sample ISR (one writer).
     /// Outside high precision mode and after a tare, a larger tared load [g] for implausible_timeout_us is an
@@ -119,7 +123,7 @@ public:
         if (now_us - change_since_us > implausible_timeout_us) {
             return Fault::implausible_value;
         }
-        if (now_us - load_ok_since_us > implausible_timeout_us) {
+        if (now_us - load_ok_since_us > overload_timeout_us) {
             return Fault::overload;
         }
         return Fault::none;
@@ -145,6 +149,29 @@ private:
     uint32_t valid_since_us { 0 };
     uint32_t change_since_us { 0 };
     uint32_t load_ok_since_us { 0 };
+};
+
+/// Decides when the caller reports an overload (a log line and a metric record): once for each time that the
+/// overload stops a print. Call update() in each check, with the fault and with the printing state.
+/// An overload that starts while no print runs (for example in a pause, or during M600) is reported when the
+/// print runs again. A resume while the overload continues gives a new report and a new pause.
+class OverloadReport {
+public:
+    /// @return True if the caller must report now
+    bool update(LoadcellHealth::Fault fault, bool printing) {
+        if (fault != LoadcellHealth::Fault::overload || !printing) {
+            reported = false;
+            return false;
+        }
+        if (reported) {
+            return false;
+        }
+        reported = true;
+        return true;
+    }
+
+private:
+    bool reported { false };
 };
 
 } // namespace buddy

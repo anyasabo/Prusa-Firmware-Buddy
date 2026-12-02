@@ -11,6 +11,11 @@
     #include <connect/connect.hpp>
 #endif
 
+#include <option/has_chamber_api.h>
+#if HAS_CHAMBER_API()
+    #include <feature/chamber/chamber.hpp>
+#endif
+
 using namespace marlin_server;
 using transfers::Monitor;
 
@@ -28,6 +33,9 @@ json::JsonResult StatusRenderer::renderState(size_t resume_point, json::JsonOutp
     uint32_t time_to_end = marlin_vars().time_to_end;
     uint32_t time_to_pause = marlin_vars().time_to_pause;
     auto link_state = printer_state::get_state(false);
+#if HAS_CHAMBER_API()
+    const auto chamber_temp = buddy::chamber().current_temperature();
+#endif
 
     // Keep the indentation of the JSON in here!
     // clang-format off
@@ -65,6 +73,15 @@ json::JsonResult StatusRenderer::renderState(size_t resume_point, json::JsonOutp
             JSON_FIELD_FFIXED("target_bed", marlin_vars().target_bed, 1) JSON_COMMA;
             JSON_FIELD_FFIXED("temp_nozzle", marlin_vars().active_hotend().temp_nozzle, 1) JSON_COMMA;
             JSON_FIELD_FFIXED("target_nozzle", marlin_vars().active_hotend().target_nozzle, 1) JSON_COMMA;
+#if HAS_CHAMBER_API()
+            // No reading: leave the field out, a 0 would look like a cold chamber.
+            // The guard aborts the response if the reading is lost before a resume.
+            if (chamber_temp.has_value()) {
+                JSON_FIELD_FFIXED_G(chamber_temp.has_value(), "temp_chamber", *chamber_temp, 1) JSON_COMMA;
+            }
+            // 0 = no target, as target_bed and target_nozzle.
+            JSON_FIELD_FFIXED("target_chamber", buddy::chamber().target_temperature().value_or(0), 1) JSON_COMMA;
+#endif
             // XYZE, mm
             JSON_FIELD_FFIXED("axis_z", marlin_vars().logical_curr_pos[2], 1) JSON_COMMA;
             if (!marlin_client::is_printing()) {

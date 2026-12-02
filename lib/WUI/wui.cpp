@@ -316,9 +316,15 @@ private:
             netifapi_dhcp_inform(&iface.dev);
             break;
         }
-        default:;
-            // The device got turned off in the meantime/was off to start
-            // with. Leave it be.
+        default:
+            // The device is off: its flag is off, or it is not the active
+            // interface. set_down() keeps a static address (dhcp_stop()
+            // clears only an address from DHCP), and reconfigure() calls
+            // set_up() on each interface that is not the ESP. Thus clear the
+            // address here. ip4_route() and ARP do not use a netif without
+            // an address, so the printer is not on the network twice.
+            netifapi_netif_set_addr(&iface.dev, IP4_ADDR_ANY4, IP4_ADDR_ANY4, IP4_ADDR_ANY4);
+            break;
         }
     }
 
@@ -353,6 +359,17 @@ private:
         load_net_params(&ifaces[NETDEV_ETH_ID].desired_config, nullptr, NETDEV_ETH_ID);
 #if HAS_ESP()
         load_net_params(&ifaces[NETDEV_ESP_ID].desired_config, &ap, NETDEV_ESP_ID);
+
+        // Only the active interface runs. Both share the hostname, so with
+        // both up the printer appears on the network twice under the same
+        // name with different addresses.
+        if (active_local < ifaces.size()) {
+            for (uint32_t i = 0; i < ifaces.size(); i++) {
+                if (i != active_local) {
+                    TURN_FLAG_OFF(ifaces[i].desired_config.lan.flag);
+                }
+            }
+        }
 #endif
 
         // First, bring everything down. Then bring whatever is enabled up.
@@ -814,8 +831,8 @@ void netdev_set_enabled(const uint32_t netdev_id, const bool enabled) {
     });
 }
 
-bool netdev_is_enabled([[maybe_unused]] const uint32_t netdev_id) {
-    const uint8_t flag = config_store().wifi_flag.get();
+bool netdev_is_enabled(const uint32_t netdev_id) {
+    const uint8_t flag = netdev_id == NETDEV_ETH_ID ? config_store().lan_flag.get() : config_store().wifi_flag.get();
     return IS_LAN_ON(flag);
 }
 

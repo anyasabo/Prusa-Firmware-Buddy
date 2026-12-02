@@ -161,3 +161,4 @@ target_link_libraries(
   )
 
 add_catch_test(nhttp_tests)
+add_subdirectory(status_renderer)

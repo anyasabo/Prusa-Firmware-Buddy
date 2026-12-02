@@ -37,6 +37,10 @@ METRIC_DEF(metric_loadcell_xy, "loadcell_xy", METRIC_VALUE_FLOAT, 0, METRIC_DISA
 METRIC_DEF(metric_loadcell_age, "loadcell_age", METRIC_VALUE_INTEGER, 0, METRIC_DISABLED);
 METRIC_DEF(metric_loadcell_value, "loadcell_value", METRIC_VALUE_FLOAT, 0, METRIC_DISABLED);
 METRIC_DEF(mbl, "mbl", METRIC_VALUE_CUSTOM, 0, METRIC_DISABLED);
+#if HAS_LOADCELL_HX717()
+/// One record for each overload during a print (see Loadcell::check_health()): the tared load [g]
+METRIC_DEF(metric_loadcell_overload, "lc_ovl", METRIC_VALUE_FLOAT, 0, METRIC_ENABLED);
+#endif
 
 LOG_COMPONENT_REF(Loadcell);
 
@@ -419,28 +423,38 @@ void Loadcell::HomingSafetyCheck() {
 }
 
 #if HAS_LOADCELL_HX717()
-void Loadcell::check_health(bool printing) {
+bool Loadcell::check_health(bool printing) {
     using Fault = buddy::LoadcellHealth::Fault;
     const Fault fault = health.check(ticks_us());
-    health_fault.store(fault);
+    const Fault previous = health_fault.exchange(fault);
 
     if (fault == Fault::none || !printing) {
-        return;
+        return false;
     }
     #if HAS_POWER_PANIC()
     if (power_panic::ac_fault_triggered) {
         // The power is going down: the HX717 can stop before the MCU
-        return;
+        return false;
     }
     #endif
     if (sys_debugger_attached() && !DEBUGGING(ERRORS)) {
         // A halt of the MCU stops the sample ISR. Same rule as for the undefined samples in ProcessSample().
-        return;
+        return false;
     }
 
     switch (fault) {
     case Fault::none:
         break;
+    case Fault::overload:
+        // The sensor works, but the load is too large: a lump of filament under the nozzle, a crash, or separated
+        // bridge wires. Not a redscreen: the caller pauses the print, so the motion stops and the print, the heaters
+        // and the network stay. The person examines the nozzle and the cable, then resumes or stops.
+        if (previous != Fault::overload) {
+            const float load_g = get_tared_z_load(health.get_last_raw(), scale, offset);
+            log_warning(Loadcell, "Overload: tared load %.0f g for %" PRIu32 " ms, last %" PRId32 ", offset %" PRId32, static_cast<double>(load_g), buddy::LoadcellHealth::implausible_timeout_us / 1000, health.get_last_raw(), offset);
+            metric_record_float(&metric_loadcell_overload, load_g);
+        }
+        return true;
     case Fault::no_samples:
         log_error(Loadcell, "No sample for %" PRIu32 " ms", buddy::LoadcellHealth::sample_timeout_us / 1000);
         fatal_error(ErrCode::ERR_SYSTEM_LOADCELL_TIMEOUT);
@@ -448,6 +462,7 @@ void Loadcell::check_health(bool printing) {
         log_error(Loadcell, "Raw value constant or implausible for %" PRIu32 " ms, last %" PRId32 ", offset %" PRId32, buddy::LoadcellHealth::implausible_timeout_us / 1000, health.get_last_raw(), offset);
         fatal_error(ErrCode::ERR_SYSTEM_LOADCELL_INFINITE_LOAD);
     }
+    return false;
 }
 #endif
 

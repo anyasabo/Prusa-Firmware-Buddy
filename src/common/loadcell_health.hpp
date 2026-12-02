@@ -8,19 +8,23 @@ namespace buddy {
 
 /// Health checks of the load cell sample stream.
 ///
-/// It finds two faults. Each fault has the signatures that it catches:
+/// It finds three faults. Each fault has the signatures that it catches:
 /// - no_samples: no valid sample for more than sample_timeout_us.
 ///   Signature: the cable between the HX717 and the board is off. The pull-up holds DOUT high,
 ///   so no interrupt occurs and no sample arrives. Also a dead HX717, or a stream of failed reads.
-/// - implausible_value: for more than implausible_timeout_us, no sample that is plausible and
-///   different from the previous sample. A sample is plausible if abs(raw) < implausible_abs and
-///   the caller tells that its tared load is plausible.
-///   Signatures:
+/// - implausible_value: for more than implausible_timeout_us, no raw sample that is plausible and
+///   different from the previous sample. A raw sample is plausible if abs(raw) < implausible_abs.
+///   The sensor is broken. Signatures: a constant raw value (upstream issue #3476 asks for this
+///   check), a value at an ADC rail, or a value near a rail that still changes.
+/// - overload: the raw stream is plausible, but for more than implausible_timeout_us, the caller
+///   told that no tared load was plausible. Two signatures, which this check cannot separate:
+///   - A real load on the nozzle. Measured on a CORE One L (2026-12-02): an ASA purge after the mesh
+///     gave a tared load of about +5.4 to +8.1 kg with a working sensor.
 ///   - The wires between the bridge and the HX717 separate during a print. Measured on a CORE One L:
 ///     the raw value went from about -1.1M counts (-21 kg untared) to about -4500 counts with
-///     the normal noise. After the tare, this is a load of about +21 kg (caller check).
-///   - A constant raw value (upstream issue #3476 asks for this check), a value at an ADC rail,
-///     or a value near a rail that still changes.
+///     the normal noise. After the tare, this is a load of about +21 kg.
+///   The caller can pause on overload: a pause stops the motion, and the person can examine the
+///   nozzle and the cable. A raw fault has priority over overload.
 ///   Not caught: a separation before the tare. The tare then hides the offset, and the open input
 ///   gives noise like a bridge. Only a stored reference of the untared value can catch that.
 ///
@@ -35,6 +39,7 @@ public:
         none,
         no_samples,
         implausible_value,
+        overload,
     };
 
     /// HX717 output at saturation (24-bit two's complement)
@@ -58,7 +63,8 @@ public:
     static constexpr uint32_t implausible_timeout_us = 2'000'000;
 
     /// Record a valid raw sample. Call only from the sample ISR (one writer).
-    /// Outside high precision mode and after a tare, a larger tared load [g] is not physical.
+    /// Outside high precision mode and after a tare, a larger tared load [g] for implausible_timeout_us is an
+    /// overload: a real push on the nozzle, or separated bridge wires.
     /// The self test accepts a tap of 500 to 2000 g. FailureOnLoadAboveEnforcer uses 3000 g during probe moves.
     /// The nozzle cooling from 170 to 35 degC moved the load by about -570 g on a CORE One L.
     /// A separation of the bridge wires on a CORE One L gave about +21 kg.
@@ -72,13 +78,16 @@ public:
         return high_precision || !tare_valid || (tared_load_g <= max_plausible_load_g && tared_load_g >= -max_plausible_load_g);
     }
 
-    /// @param load_plausible False if the caller knows that the load cannot be physical
+    /// @param load_plausible False if the tared load is above the limit (see load_plausible())
     void feed(int32_t raw, bool load_plausible) {
         valid_count.store(valid_count.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
         // The rails are outside the plausible band
         static_assert(rail_max >= implausible_abs && rail_min <= -implausible_abs);
-        if (load_plausible && raw != last_raw.load(std::memory_order_relaxed) && raw < implausible_abs && raw > -implausible_abs) {
+        if (raw != last_raw.load(std::memory_order_relaxed) && raw < implausible_abs && raw > -implausible_abs) {
             change_count.store(change_count.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
+        }
+        if (load_plausible) {
+            load_ok_count.store(load_ok_count.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
         }
         last_raw.store(raw, std::memory_order_relaxed);
     }
@@ -88,6 +97,7 @@ public:
     Fault check(uint32_t now_us) {
         const uint32_t valid = valid_count.load(std::memory_order_relaxed);
         const uint32_t change = change_count.load(std::memory_order_relaxed);
+        const uint32_t load_ok = load_ok_count.load(std::memory_order_relaxed);
 
         if (!started || valid != seen_valid) {
             seen_valid = valid;
@@ -97,6 +107,10 @@ public:
             seen_change = change;
             change_since_us = now_us;
         }
+        if (!started || load_ok != seen_load_ok) {
+            seen_load_ok = load_ok;
+            load_ok_since_us = now_us;
+        }
         started = true;
 
         if (now_us - valid_since_us > sample_timeout_us) {
@@ -104,6 +118,9 @@ public:
         }
         if (now_us - change_since_us > implausible_timeout_us) {
             return Fault::implausible_value;
+        }
+        if (now_us - load_ok_since_us > implausible_timeout_us) {
+            return Fault::overload;
         }
         return Fault::none;
     }
@@ -115,6 +132,7 @@ private:
     // Written by the ISR
     std::atomic<uint32_t> valid_count { 0 };
     std::atomic<uint32_t> change_count { 0 };
+    std::atomic<uint32_t> load_ok_count { 0 };
     static_assert(std::atomic<uint32_t>::is_always_lock_free, "Lock free type must be used from ISR.");
     static_assert(std::atomic<int32_t>::is_always_lock_free, "Lock free type must be used from ISR.");
     std::atomic<int32_t> last_raw { 0 };
@@ -123,8 +141,10 @@ private:
     bool started { false };
     uint32_t seen_valid { 0 };
     uint32_t seen_change { 0 };
+    uint32_t seen_load_ok { 0 };
     uint32_t valid_since_us { 0 };
     uint32_t change_since_us { 0 };
+    uint32_t load_ok_since_us { 0 };
 };
 
 } // namespace buddy

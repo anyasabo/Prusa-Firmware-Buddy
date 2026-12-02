@@ -154,15 +154,35 @@ TEST_CASE("loadcell_health: noisy value with a large plausible offset has no fau
     }
 }
 
-TEST_CASE("loadcell_health: noisy value with an implausible tared load raises implausible_value") {
+TEST_CASE("loadcell_health: noisy value with an implausible tared load raises overload") {
     // CORE One L of the owner, 2026-11-26: the wires between the bridge and the HX717 separated.
     // The raw value went from about -1.1M counts (-21 kg untared) to -4498 counts with a noise of 208 counts
     // (lc/lcraw.csv, 10054 samples). Only 18 of 10053 consecutive pairs were equal. After a tare at -21 kg,
     // the tared load is about +21 kg. The caller tells that this load is not plausible.
+    // The raw stream itself is plausible, so the fault is overload: the same as a real push of 21 kg.
     Rig rig;
     REQUIRE(rig.run(1'000'000, [&] { return Maybe { true, rig.noisy() - 1'100'000 }; }) == Fault::none);
     CHECK(rig.run(1'900'000, [&] { return Maybe { true, rig.noisy() - 4498, false }; }) == Fault::none);
-    CHECK(rig.run(200'000, [&] { return Maybe { true, rig.noisy() - 4498, false }; }) == Fault::implausible_value);
+    CHECK(rig.run(200'000, [&] { return Maybe { true, rig.noisy() - 4498, false }; }) == Fault::overload);
+}
+
+TEST_CASE("loadcell_health: a sustained large real load raises overload, not implausible_value") {
+    // CORE One L of the owner, 2026-12-02 08:53 UTC, ASA purge after the mesh: the raw value went from about
+    // -450k counts (the tare) to -170k..-29k counts, a tared load of about +5.4 to +8.1 kg, with a working
+    // sensor. The stream changes, so only the load is implausible.
+    Rig rig;
+    REQUIRE(rig.run(1'000'000, [&] { return Maybe { true, rig.noisy() - 450'000 }; }) == Fault::none);
+    CHECK(rig.run(1'900'000, [&] { return Maybe { true, rig.noisy() - 100'000, false }; }) == Fault::none);
+    CHECK(rig.run(200'000, [&] { return Maybe { true, rig.noisy() - 100'000, false }; }) == Fault::overload);
+    // When the load comes back, the fault clears
+    CHECK(rig.run(1'000'000, [&] { return Maybe { true, rig.noisy() - 450'000 }; }) == Fault::none);
+}
+
+TEST_CASE("loadcell_health: a raw fault has priority over overload") {
+    // A constant raw value with an implausible tared load: the sensor is broken, not overloaded
+    Rig rig;
+    REQUIRE(rig.run(1'000'000, [&] { return Maybe { true, rig.noisy() }; }) == Fault::none);
+    CHECK(rig.run(2'100'000, [] { return Maybe { true, -26570, false }; }) == Fault::implausible_value);
 }
 
 TEST_CASE("loadcell_health: a short implausible load has no fault") {

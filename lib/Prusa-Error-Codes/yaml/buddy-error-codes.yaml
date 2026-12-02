@@ -2090,3 +2090,13 @@ Errors:
     type: "CONNECT"
     gui_layout: "warning_dialog"
     approved: true
+
+  # Fork (anyasabo/Prusa-Firmware-Buddy, anya/loadcell-overload-pause): not in upstream Prusa-Error-Codes.
+  # No printers key, so that the code exists on each printer. Only the printers with a local HX717 use it.
+  - code: "XX855"
+    title: "Nozzle Load Too High"
+    text: "The nozzle pushed too hard for 2 s, so the print is paused. Examine the nozzle for a lump of filament or a crash, and the load cell cable. Then resume or stop the print."
+    id: "LOADCELL_OVERLOAD"
+    type: "CONNECT"
+    gui_layout: "warning_dialog"
+    approved: true

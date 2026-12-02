@@ -973,7 +973,11 @@ static void cycle() {
     // A fault raises the redscreen only in a printing state. Then the E-stall detector depends on the samples.
     // A fault while paused raises it when the print continues. During Load_unload (M600, runout), a person
     // can push on the nozzle or the filament (same exemption as for the emergency stop above).
-    loadcell.check_health(is_printing_state(server.print_state) && !fsm_states.is_active(ClientFSM::Load_unload));
+    // An overload (the sensor works, the load is too large) pauses the print with a warning instead of a redscreen.
+    if (loadcell.check_health(is_printing_state(server.print_state) && !fsm_states.is_active(ClientFSM::Load_unload))) {
+        set_warning(WarningType::LoadcellOverload);
+        print_pause();
+    }
 #endif
 
     FSensors_instance().step();

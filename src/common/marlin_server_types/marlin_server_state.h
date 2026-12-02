@@ -68,6 +68,12 @@ inline bool is_printing_state(State state) {
     return (state == State::Printing) || (state == State::Finishing_WaitIdle) || (state == State::Pausing_WaitIdle);
 }
 
+/// True in the states where print_pause() starts a pause. A caller that pauses the print once for each event
+/// (for example the load cell overload) acts only in these states.
+inline bool pause_can_start(State state) {
+    return (state == State::Printing) || (state == State::Finishing_WaitIdle);
+}
+
 inline bool is_abort_state(State st) {
     const auto sti = static_cast<int>(st);
     return sti >= static_cast<int>(State::Aborting_Begin) && sti <= static_cast<int>(State::Aborted);

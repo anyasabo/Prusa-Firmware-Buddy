@@ -38,7 +38,7 @@ METRIC_DEF(metric_loadcell_age, "loadcell_age", METRIC_VALUE_INTEGER, 0, METRIC_
 METRIC_DEF(metric_loadcell_value, "loadcell_value", METRIC_VALUE_FLOAT, 0, METRIC_DISABLED);
 METRIC_DEF(mbl, "mbl", METRIC_VALUE_CUSTOM, 0, METRIC_DISABLED);
 #if HAS_LOADCELL_HX717()
-/// One record for each overload during a print (see Loadcell::check_health()): the tared load [g]
+/// One record for each pause from an overload (see Loadcell::report_overload()): the tared load [g]
 METRIC_DEF(metric_loadcell_overload, "lc_ovl", METRIC_VALUE_FLOAT, 0, METRIC_ENABLED);
 #endif
 

@@ -2097,7 +2097,7 @@ Errors:
   - code: "XX855"
     printers: [iX, MK4, COREONE, COREONEL]
     title: "Nozzle Load Too High"
-    text: "The nozzle pushed too hard for 2 s, so the print is paused. Examine the nozzle for a lump of filament or a crash, and the load cell cable. Then resume or stop the print."
+    text: "The nozzle pushed too hard for too long, so the print is paused. Examine the nozzle for a lump of filament or a crash, and the load cell cable. Then resume or stop the print."
     id: "LOADCELL_OVERLOAD"
     type: "CONNECT"
     gui_layout: "warning_dialog"

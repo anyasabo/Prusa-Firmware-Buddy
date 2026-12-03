@@ -34,8 +34,15 @@
 #define TCP_STATS          1
 
 // Must match include/buddy/lwipopts.h, or the tests stop covering the firmware.
-#define TCP_MSS                        1024
-#define TCP_WND                        (8 * TCP_MSS)
+#define TCP_MSS 1024
+// The fork firmware advertises a window that it sets at run time (BUDDY_TCP_WND_RUNTIME: 8, 12 or
+// 16 KB, see upload_experiment.hpp), up to the compile-time TCP_WND. The tests use the runtime
+// window code of the fork in tcp.c and tcp_in.c. They use the 16 KB setting, because the scenarios
+// expect that the window of a new pcb is TCP_WND.
+#define TCP_WND (16 * TCP_MSS)
+static inline uint32_t buddy_tcp_wnd(void) { return TCP_WND; }
+#define BUDDY_TCP_WND_RUNTIME          buddy_tcp_wnd()
+#define TCP_WND_UPDATE_THRESHOLD       ((tcpwnd_size_t)LWIP_MIN((BUDDY_TCP_WND_RUNTIME / 4), (TCP_MSS * 4)))
 #define TCP_SND_BUF                    (2 * TCP_MSS)
 #define LWIP_WND_SCALE                 0
 #define TCP_RCV_SCALE                  0

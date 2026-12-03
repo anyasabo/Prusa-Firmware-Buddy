@@ -3,6 +3,7 @@
 #include <utils/tristate.hpp>
 
 #include <cstdint>
+#include <span>
 
 /// Policy of the precise CoreXY refinement during G28: retries, the instability history, the calibration and the prompts.
 /// The policy has no side effects of its own: it does all moves, storage and prompts through RefineHooks.
@@ -88,9 +89,12 @@ public:
     /// \returns false on a hard failure
     virtual bool rehome() = 0;
 
-    /// Measures the motor sensitivity
+    /// The measurement currents (mA) of the sensitivity calibration, lowest first (corexy_measure_currents())
+    virtual std::span<const uint16_t> measure_currents() = 0;
+
+    /// Measures the motor sensitivity at the measurement current (mA)
     /// \returns false on a hard failure
-    virtual bool calibrate_sensitivity() = 0;
+    virtual bool calibrate_sensitivity(uint16_t current) = 0;
 
     virtual void clear_calibration() = 0;
 

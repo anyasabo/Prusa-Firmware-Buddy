@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <deque>
+#include <span>
 #include <string>
 #include <vector>
 
@@ -23,6 +24,12 @@ public:
     std::deque<bool> unstable_results;
     std::deque<bool> rehome_results;
     bool sens_result = true;
+    /// Results of the sensitivity calibration, one for each current. An empty queue gives sens_result.
+    std::deque<bool> sens_results;
+    /// The measurement currents (mA), see corexy_measure_currents()
+    std::vector<uint16_t> currents { 400 };
+    /// The currents that calibrate_sensitivity() got, in order
+    std::vector<uint16_t> sens_currents;
     bool is_draining = false;
     /// If not negative, draining() returns true after this count of calls
     int draining_after_calls = -1;
@@ -60,9 +67,13 @@ public:
         log.push_back("rehome");
         return pop(rehome_results, true);
     }
-    bool calibrate_sensitivity() override {
+    std::span<const uint16_t> measure_currents() override {
+        return currents;
+    }
+    bool calibrate_sensitivity(uint16_t current) override {
         log.push_back("sens");
-        return sens_result;
+        sens_currents.push_back(current);
+        return pop(sens_results, sens_result);
     }
     void clear_calibration() override {
         log.push_back("clear");
@@ -410,4 +421,67 @@ TEST_CASE("corexy_refine: a quick stop after a failed refinement does not prompt
     CHECK_FALSE(refine(hooks, ix, g28));
     CHECK(hooks.count("refine_calibrate") == 3);
     CHECK(hooks.count("ask_refinement_failed") == 0);
+}
+
+TEST_CASE("corexy_refine: calibrate uses the first measurement current whose origin calibration passes") {
+    FakeHooks hooks;
+    hooks.stored_auto = Tristate::yes;
+    hooks.currents = { 300, 500 };
+
+    CHECK(calibrate(hooks, coreone, g28) == Result::success);
+    CHECK(hooks.sens_currents == std::vector<uint16_t> { 300 });
+    CHECK(hooks.log == Log { "sens", "rehome", "refine_calibrate" });
+}
+
+TEST_CASE("corexy_refine: calibrate tries the next measurement current when the origin calibration fails") {
+    FakeHooks hooks;
+    hooks.stored_auto = Tristate::yes;
+    hooks.currents = { 300, 500 };
+    hooks.refine_results = { false, false, false, false, false, false };
+
+    CHECK(calibrate(hooks, coreone, g28) == Result::success);
+    CHECK(hooks.sens_currents == std::vector<uint16_t> { 300, 500 });
+    Log expected { "sens", "rehome" };
+    for (int i = 0; i < coreone.retries; i++) {
+        expected.insert(expected.end(), { "refine_calibrate", "rehome" });
+    }
+    expected.insert(expected.end(), { "sens", "rehome", "refine_calibrate" });
+    CHECK(hooks.log == expected);
+    CHECK(hooks.count("clear") == 0);
+    CHECK(hooks.status_depth == 0);
+}
+
+TEST_CASE("corexy_refine: calibrate clears the calibration when all measurement currents fail") {
+    FakeHooks hooks;
+    hooks.stored_auto = Tristate::yes;
+    hooks.currents = { 300, 500 };
+    hooks.refine_default = false;
+
+    CHECK(calibrate(hooks, coreone, g28) == Result::refine_fail);
+    CHECK(hooks.sens_currents == std::vector<uint16_t> { 300, 500 });
+    CHECK(hooks.count("refine_calibrate") == 2 * coreone.retries);
+    CHECK(hooks.log.back() == "clear");
+    CHECK(hooks.count("clear") == 1);
+}
+
+TEST_CASE("corexy_refine: a hard failure at a later measurement current stops the calibration") {
+    FakeHooks hooks;
+    hooks.stored_auto = Tristate::yes;
+    hooks.currents = { 300, 500 };
+    hooks.refine_default = false;
+    hooks.sens_results = { true, false };
+
+    CHECK(calibrate(hooks, coreone, g28) == Result::hard_fail);
+    CHECK(hooks.sens_currents == std::vector<uint16_t> { 300, 500 });
+    CHECK(hooks.count("clear") == 0);
+    CHECK(hooks.status_depth == 0);
+}
+
+TEST_CASE("corexy_refine: calibrate without the sensitivity step does not read the measurement currents") {
+    FakeHooks hooks;
+    hooks.currents = {};
+
+    CHECK(calibrate(hooks, ix, g28) == Result::success);
+    CHECK(hooks.sens_currents.empty());
+    CHECK(hooks.log == Log { "refine_calibrate" });
 }

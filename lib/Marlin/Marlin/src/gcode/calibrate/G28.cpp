@@ -961,9 +961,17 @@ public:
     return corexy_rehome_xy(fr_mm_s);
   }
 
-  bool calibrate_sensitivity() override {
+  std::span<const uint16_t> measure_currents() override {
 #if HAS_TRINAMIC && defined(XY_HOMING_MEASURE_SENS_MIN)
-    return corexy_sens_calibrate(fr_mm_s);
+    return corexy_measure_currents();
+#else
+    bsod_unreachable();
+#endif
+  }
+
+  bool calibrate_sensitivity(uint16_t current) override {
+#if HAS_TRINAMIC && defined(XY_HOMING_MEASURE_SENS_MIN)
+    return corexy_sens_calibrate(fr_mm_s, current);
 #else
     bsod_unreachable();
 #endif

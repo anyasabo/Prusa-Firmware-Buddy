@@ -574,7 +574,7 @@ void record_e_motor() {
     }
 #endif
 #if AXIS_IS_TMC(E0) && AXIS_DRIVER_TYPE_E0(TMC2130) && !HAS_TOOLCHANGER()
-    METRIC_DEF(metric_tmc_e, "tmc_e", METRIC_VALUE_CUSTOM, 0, METRIC_DISABLED);
+    METRIC_DEF(metric_tmc_e, "tmc_e", METRIC_VALUE_CUSTOM, 0, METRIC_ENABLED);
     static auto tmc_e_should_record = RateLimiter<uint32_t>(1000);
     if (metric_tmc_e.enabled && tmc_e_should_record.check(ticks_ms())) {
         const uint32_t ds = stepperE0.DRV_STATUS();

@@ -447,8 +447,27 @@ void espif_input_once(struct netif *netif) {
     }
 }
 
-static void process_mac(uint8_t *data, struct netif *netif) {
-    log_info(ESPIF, "MAC: %02x:%02x:%02x:%02x:%02x:%02x", data[0], data[1], data[2], data[3], data[4], data[5]);
+/// Value of esp_reset_reason_t of the ESP8266 RTOS SDK, or -1 if the ESP firmware does not send it.
+/// The printer cannot read the ESP log, so this is the only sign of why the ESP restarted.
+static const char *reset_reason_name(int reason) {
+    static constexpr const char *names[] = {
+        "unknown", "power-on", "external pin", "software", "exception", "interrupt watchdog",
+        "task watchdog", "other watchdog", "deep sleep", "brownout", "sdio", "fast software"
+    };
+    if (reason < 0) {
+        return "not sent";
+    }
+    if (static_cast<size_t>(reason) >= std::size(names)) {
+        return "out of range";
+    }
+    return names[reason];
+}
+
+static void process_mac(uint8_t *data, int reset_reason, struct netif *netif) {
+    METRIC_DEF(metric_esp_reset, "esp_reset", METRIC_VALUE_INTEGER, 0, METRIC_ENABLED);
+    metric_record_integer(&metric_esp_reset, reset_reason);
+    log_info(ESPIF, "MAC: %02x:%02x:%02x:%02x:%02x:%02x, reset reason: %d (%s)", data[0], data[1], data[2], data[3], data[4], data[5],
+        reset_reason, reset_reason_name(reset_reason));
     netif->hwaddr_len = ETHARP_HWADDR_LEN;
     memcpy(netif->hwaddr, data, ETHARP_HWADDR_LEN);
 
@@ -615,6 +634,7 @@ static void uart_input(uint8_t *data, size_t size, struct netif *netif) {
         PacketData,
         PacketDataThrowaway,
         MACData,
+        ResetReason,
         APData,
     } state
         = Intron;
@@ -685,7 +705,7 @@ static void uart_input(uint8_t *data, size_t size, struct netif *netif) {
             case MSG_DEVINFO_V2:
                 fw_version.store(*c++);
                 if (fw_version < 10) {
-                    process_mac(mac_data, netif);
+                    process_mac(mac_data, -1, netif);
                     state = Intron;
                 } else {
                     state = HeaderByte2;
@@ -726,10 +746,20 @@ static void uart_input(uint8_t *data, size_t size, struct netif *netif) {
                 mac_data[mac_read++] = *c++;
             }
             if (mac_read == sizeof(mac_data)) {
-                process_mac(mac_data, netif);
                 mac_read = 0;
-                state = Intron;
+                if (rx_len > sizeof(mac_data)) {
+                    state = ResetReason;
+                } else {
+                    process_mac(mac_data, -1, netif);
+                    state = Intron;
+                }
             }
+            break;
+
+        case ResetReason:
+            // The intron search skips any later bytes that a newer ESP firmware appends.
+            process_mac(mac_data, *c++, netif);
+            state = Intron;
             break;
 
         case APData:

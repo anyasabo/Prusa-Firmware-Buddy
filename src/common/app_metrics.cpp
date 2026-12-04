@@ -526,10 +526,12 @@ void record_ps_debug_events() {
 // ps_spd_big: SuddenSpeedChange events of more than 100 mm/s.
 // ps_bus_busy: refreshes that sent nothing because a task held or wanted the driver bus (for example
 // a register read for tmc_e). ps_late: refreshes that sent nothing because the ISR ran too late. The
-// first refresh after the timer starts again also counts as late, so ps_late grows by one at each
-// start of phase stepping (homing, calibration).
+// first refresh after each start of the timer can also count as late, so ps_late grows by at most
+// one at each start of phase stepping (boot, homing, calibration).
 // Not counted: the refreshes that the rest fast path (M9959 P1) or a relaxed stop skips. With P1, an
-// axis at rest tries the bus only once in 20 refreshes, so compare ps_bus_busy only at the same P.
+// axis at rest tries the bus only once in 20 refreshes. An enable or disable of an axis also adds
+// ps_bus_busy (driver register reads). For an A/B test of tmc_e, compare windows at the same P and
+// with no homing or calibration.
 // With burst stepping, no refresh takes the bus, so ps_bus_busy stays 0.
 METRIC_DEF(ps_stalls, "ps_stalls", METRIC_VALUE_CUSTOM, 10'000, METRIC_ENABLED);
 METRIC_DEF(ps_stall_its, "ps_stall_its", METRIC_VALUE_CUSTOM, 10'000, METRIC_ENABLED);
@@ -586,8 +588,8 @@ void record_e_motor() {
 #endif
 #if AXIS_IS_TMC(E0) && AXIS_DRIVER_TYPE_E0(TMC2130) && !HAS_TOOLCHANGER()
     METRIC_DEF(metric_tmc_e, "tmc_e", METRIC_VALUE_CUSTOM, 0, METRIC_DISABLED);
-    // The duration of each DRV_STATUS call for tmc_e [us]. An upper limit of the time that phase stepping
-    // cannot refresh: it includes the wait for the mutex and for the ISR, during which phase stepping runs.
+    // The duration of each DRV_STATUS call for tmc_e [us]. It contains the whole time that phase stepping
+    // cannot refresh, plus a wait at the start during which phase stepping still runs: an upper limit.
     METRIC_DEF(metric_tmc_e_us, "tmc_e_us", METRIC_VALUE_INTEGER, 0, METRIC_ENABLED);
     static auto tmc_e_should_record = RateLimiter<uint32_t>(1000);
     if (metric_tmc_e.enabled && tmc_e_should_record.check(ticks_ms())) {

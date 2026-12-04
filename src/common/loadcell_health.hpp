@@ -28,6 +28,8 @@ namespace buddy {
 ///   overload starts first, check() reports overload until the raw limit is over too.
 ///   Not caught: a separation before the tare. The tare then hides the offset, and the open input
 ///   gives noise like a bridge. Only a stored reference of the untared value can catch that.
+///   Also not caught: a separation after the tare that leaves a changing input near zero (as on the
+///   CORE One L) on a printer whose untared bridge offset is below max_plausible_load_g.
 ///
 /// feed() runs in the sample ISR and only increments counters, so the ISR cost stays small.
 /// check() runs in one task and measures with its own clock how long the counters stayed the
@@ -73,8 +75,9 @@ public:
     /// The nozzle cooling from 170 to 35 degC moved the load by about -570 g on a CORE One L.
     /// The stock purge line gave at least 8.8 kg, so a limit of 5 kg stopped normal prints.
     /// A separation of the bridge wires on a CORE One L gave about +21 kg (untared values of -20.7 to -23.1 kg):
-    /// the limit must stay below that. On a printer with a smaller bridge offset, a separation after the tare
-    /// stays below the limit and is not caught: an MK4 in upstream issue #3476 read about +15.3 kg untared.
+    /// the limit must stay below that. If the open input reads near zero, a printer with a smaller bridge offset
+    /// stays below the limit after a separation. Example of such an offset: a connected MK4 in upstream issue
+    /// #3476 read about +15.3 kg untared.
     static constexpr float max_plausible_load_g = 18000.f;
 
     /// @param tared_load_g Load relative to the last tare

@@ -211,6 +211,8 @@ TEST_CASE("loadcell_health: load_plausible") {
     CHECK_FALSE(LH::load_plausible(20'600.f, false, true));
     // Upstream issue #3476 (MK4): connected about +15270 g untared, disconnected about -26570 g
     CHECK_FALSE(LH::load_plausible(-26'570.f - 15'270.f, false, true));
+    // Known miss: an open input near zero after a tare at +15270 g reads about -15270 g, inside the limit
+    CHECK(LH::load_plausible(-15'270.f, false, true));
     // A probe (high precision mode) can push harder for a short time
     CHECK(LH::load_plausible(21'000.f, true, true));
     // Before the first tare, the offset is 0: the untared value of a connected load cell can be -21 kg

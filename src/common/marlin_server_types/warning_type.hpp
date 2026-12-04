@@ -26,6 +26,8 @@
 #include <option/has_uneven_bed_detection.h>
 #include <option/has_side_fsensor.h>
 #include <option/xl_enclosure_support.h>
+#include <option/has_loadcell.h>
+#include <option/has_loadcell_hx717.h>
 
 enum class WarningType : uint32_t {
 #if HAS_EMERGENCY_STOP()
@@ -81,6 +83,10 @@ enum class WarningType : uint32_t {
     BedMCUMaxTemp,
 #endif
     ProbingFailed,
+#if HAS_LOADCELL() && HAS_LOADCELL_HX717()
+    /// The tared load stayed too large during a print: the print pauses (Loadcell::check_health())
+    LoadcellOverload,
+#endif
 #if XL_ENCLOSURE_SUPPORT() || HAS_CHAMBER_FILTRATION_API()
     EnclosureFilterExpirWarning,
     EnclosureFilterExpiration,

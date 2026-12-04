@@ -2090,3 +2090,15 @@ Errors:
     type: "CONNECT"
     gui_layout: "warning_dialog"
     approved: true
+
+  # Fork (anyasabo/Prusa-Firmware-Buddy, anya/loadcell-overload-pause): not in upstream Prusa-Error-Codes.
+  # The printers with a local HX717 (HAS_LOADCELL_HX717 in ProjectOptions.cmake). Not approved by Prusa: no
+  # translation exists, and Prusa Connect and the help link (prusa.io/<code>) do not know the code.
+  - code: "XX855"
+    printers: [iX, MK4, COREONE, COREONEL]
+    title: "Nozzle Load Too High"
+    text: "The nozzle pushed too hard for too long, so the print is paused. Examine the nozzle for a lump of filament or a crash, and the load cell cable. Then resume or stop the print."
+    id: "LOADCELL_OVERLOAD"
+    type: "CONNECT"
+    gui_layout: "warning_dialog"
+    approved: false

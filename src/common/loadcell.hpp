@@ -142,8 +142,13 @@ public:
 
     /// Run the health checks of the sample stream (@see buddy::LoadcellHealth).
     /// Call periodically from the default task, also when no print runs, so that the state stays current.
-    /// @param printing If true, a fault raises a redscreen (except during power panic or a debug session).
-    void check_health(bool printing);
+    /// @param printing If true, a fault of the sensor raises a redscreen (except during power panic or a debug session).
+    /// @return True if printing and the tared load is too large for too long (LoadcellHealth::Fault::overload).
+    ///         Then the caller pauses the print. It stays true while the overload continues.
+    [[nodiscard]] bool check_health(bool printing);
+
+    /// Log the overload load and record it in the metric lc_ovl. Call once for each pause that check_health() causes.
+    void report_overload();
 
     /// True if the last check_health() found no new sample for LoadcellHealth::sample_timeout_us.
     bool samples_stale() const { return health_fault.load() == buddy::LoadcellHealth::Fault::no_samples; }

@@ -49,6 +49,7 @@
 #include <option/has_emergency_stop.h>
 #include <option/has_ht_hotend.h>
 #include <option/has_loadcell.h>
+#include <option/has_loadcell_hx717.h>
 #include <option/has_precise_homing_corexy.h>
 #include <option/has_selftest.h>
 #include <fsm/print_preview_mapper.hpp>
@@ -703,6 +704,10 @@ ErrCode warning_type_to_error_code(WarningType wtype) {
 #endif
     case WarningType::ProbingFailed:
         return ErrCode::CONNECT_PROBING_FAILED;
+#if HAS_LOADCELL() && HAS_LOADCELL_HX717()
+    case WarningType::LoadcellOverload:
+        return ErrCode::CONNECT_LOADCELL_OVERLOAD;
+#endif
     case WarningType::FilamentSensorStuckHelp:
         return ErrCode::ERR_MECHANICAL_FILAMENT_SENSOR_STUCK_HELP;
 #if HAS_MMU2()

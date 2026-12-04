@@ -28,7 +28,7 @@ The images for the other printers are built from the same code. Nobody tested th
 
 ## Also in this build (for diagnostics)
 
-- More metrics on by default (temperatures, fans, planner, heap, phase stepping stalls for each axis, `e_stall`, the bed fans `bed_fan` and the PSU fan `psu_fan`). They go only to the metrics host that you set in the printer. The metric `loadcell_value` (each load cell sample, about 320 each second, about 13 KB/s on the network) is on. The metric `tmc_e` (the state of the E motor driver) is off by default.
+- More metrics on by default (temperatures, fans, planner, heap, phase stepping stalls for each axis, `e_stall`, the bed fans `bed_fan` and the PSU fan `psu_fan`). They go only to the metrics host that you set in the printer. The metric `loadcell_value` (each load cell sample, about 300 each second, about 11 KB/s on the network) is on. The counters `ps_bus_busy` and `ps_late` (phase stepping refreshes that sent nothing) are on, and `tmc_e_us` records the time of each `tmc_e` read. The metric `tmc_e` (the state of the E motor driver) is off by default.
 - Test G-codes `M9958` (only on printers with an accelerometer), `M9959` and `M9961`. They do nothing unless you send them.
 - Runtime switches for the upload fixes. An upload whose file name contains `upx-` changes them. Do not use `upx-` in the names of your own files.
 - **MINI:** the flash of the MINI is full. Thus the MINI image does not have the runtime switches, the upload experiment metrics, the GUI CPU profile, `M9958` and `M9959`. The upload fixes are on.

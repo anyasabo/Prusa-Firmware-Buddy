@@ -525,7 +525,11 @@ void record_ps_debug_events() {
 // refreshed at 20 kHz on the CORE One, thus 50 us each, and at 10 kHz with burst stepping). ps_spd_chgs: SuddenSpeedChange events (more than 20 mm/s).
 // ps_spd_big: SuddenSpeedChange events of more than 100 mm/s.
 // ps_bus_busy: refreshes that sent nothing because a task held or wanted the driver bus (for example
-// a register read for tmc_e). ps_late: refreshes that sent nothing because the ISR ran too late.
+// a register read for tmc_e). ps_late: refreshes that sent nothing because the ISR ran too late. The
+// first refresh after the timer starts again also counts as late, so ps_late grows by one at each
+// start of phase stepping (homing, calibration).
+// Not counted: the refreshes that the rest fast path (M9959 P1) or a relaxed stop skips. With P1, an
+// axis at rest tries the bus only once in 20 refreshes, so compare ps_bus_busy only at the same P.
 // With burst stepping, no refresh takes the bus, so ps_bus_busy stays 0.
 METRIC_DEF(ps_stalls, "ps_stalls", METRIC_VALUE_CUSTOM, 10'000, METRIC_ENABLED);
 METRIC_DEF(ps_stall_its, "ps_stall_its", METRIC_VALUE_CUSTOM, 10'000, METRIC_ENABLED);
@@ -582,7 +586,8 @@ void record_e_motor() {
 #endif
 #if AXIS_IS_TMC(E0) && AXIS_DRIVER_TYPE_E0(TMC2130) && !HAS_TOOLCHANGER()
     METRIC_DEF(metric_tmc_e, "tmc_e", METRIC_VALUE_CUSTOM, 0, METRIC_DISABLED);
-    // The time of each tmc_e read [us], with the wait for the bus: the time that phase stepping cannot refresh
+    // The duration of each DRV_STATUS call for tmc_e [us]. An upper limit of the time that phase stepping
+    // cannot refresh: it includes the wait for the mutex and for the ISR, during which phase stepping runs.
     METRIC_DEF(metric_tmc_e_us, "tmc_e_us", METRIC_VALUE_INTEGER, 0, METRIC_ENABLED);
     static auto tmc_e_should_record = RateLimiter<uint32_t>(1000);
     if (metric_tmc_e.enabled && tmc_e_should_record.check(ticks_ms())) {

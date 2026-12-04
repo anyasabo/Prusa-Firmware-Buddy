@@ -161,13 +161,19 @@ void IRAM_ATTR wifi_init_sta(void) {
     ESP_ERROR_CHECK(esp_wifi_set_mode(WIFI_MODE_STA));
 }
 
+// The ESP writes its panic and watchdog output to UART1, which the printer does not read. Thus the
+// start message carries the reset reason after the MAC. A printer that reads only the MAC skips
+// this byte, because it then searches for the next intron.
+static uint8_t reset_reason;
+
 static void IRAM_ATTR send_device_info() {
     esp_wifi_get_mac(WIFI_IF_STA, mac); // ignore error
+    reset_reason = static_cast<uint8_t>(esp_reset_reason());
 
     Uart0TxQueueItem queue_item;
     queue_item.header.type = static_cast<uint8_t>(MsgType::devinfo);
     queue_item.header.version = FW_VERSION;
-    queue_item.header.size = htons(6);
+    queue_item.header.size = htons(sizeof(mac) + sizeof(reset_reason));
     queue_item.data = nullptr;
     queue_item.rx_buffer = nullptr;
     if (xQueueSendToBack(uart0_tx_queue, &queue_item, 0) != pdTRUE) {
@@ -400,6 +406,7 @@ static void IRAM_ATTR uart0_tx_task([[maybe_unused]] void *arg) {
             } break;
             case MsgType::devinfo:
                 uart0_tx_bytes(mac, sizeof(mac));
+                uart0_tx_bytes(&reset_reason, sizeof(reset_reason));
                 break;
             case MsgType::client_config:
                 ESP_LOGE(TAG, "MsgType::client_config is only received, never transmitted");

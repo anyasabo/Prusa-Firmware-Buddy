@@ -29,6 +29,7 @@ The images for the other printers are built from the same code. Nobody tested th
 ## Also in this build (for diagnostics)
 
 - More metrics on by default (temperatures, fans, planner, heap, phase stepping stalls for each axis, `e_stall`, the bed fans `bed_fan` and the PSU fan `psu_fan`). They go only to the metrics host that you set in the printer. The metric `tmc_e` (the state of the E motor driver) is off by default.
+- The Wi-Fi module (ESP8266) tells why it last restarted. The printer writes the reason in its log and in the metric `esp_reset`. This changes the Wi-Fi module firmware, so at the first start the printer flashes the Wi-Fi module once.
 - Test G-codes `M9958` (only on printers with an accelerometer), `M9959` and `M9961`. They do nothing unless you send them.
 - Runtime switches for the upload fixes. An upload whose file name contains `upx-` changes them. Do not use `upx-` in the names of your own files.
 - **MINI:** the flash of the MINI is full. Thus the MINI image does not have the runtime switches, the upload experiment metrics, the GUI CPU profile, `M9958` and `M9959`. The upload fixes are on.

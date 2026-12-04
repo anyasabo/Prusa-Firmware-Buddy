@@ -7,6 +7,8 @@
 #include <array>
 #include <cstdint>
 #include <optional>
+#include <string_view>
+#include <utility>
 #include <variant>
 #include <vector>
 #include <arpa/inet.h> // htons(): the test lwipopts.h turns off the lwIP byte order functions
@@ -41,6 +43,8 @@ uint32_t osDelay(uint32_t) { return 0; }
 
 extern "C" {
 void metric_record_custom(metric_t *, const char *, ...) {}
+static std::vector<std::pair<const char *, int>> recorded_integers;
+void metric_record_integer(metric_t *metric, int value) { recorded_integers.emplace_back(metric->name, value); }
 struct pbuf *pbuf_alloc_rx(u16_t) { return nullptr; }
 u8_t pbuf_free(struct pbuf *) { return 0; }
 void netif_set_link_up(struct netif *) {}
@@ -60,6 +64,28 @@ std::vector<uint8_t> ap_reply(uint8_t index, uint8_t ssid_byte) {
     msg.insert(msg.end(), config_store_ns::wifi_max_ssid_len, ssid_byte);
     msg.push_back(1);
     return msg;
+}
+
+/// The ESP start message: intron, type, firmware version, length, MAC, then the extra bytes
+std::vector<uint8_t> devinfo(std::vector<uint8_t> extra) {
+    std::vector<uint8_t> msg(std::begin(tx_message.intron), std::end(tx_message.intron));
+    msg.push_back(MSG_DEVINFO_V2);
+    msg.push_back(SUPPORTED_FW_VERSION);
+    msg.push_back(0);
+    msg.push_back(static_cast<uint8_t>(ETHARP_HWADDR_LEN + extra.size()));
+    msg.insert(msg.end(), { 0x24, 0x4c, 0xab, 0x68, 0xe1, 0x2d });
+    msg.insert(msg.end(), extra.begin(), extra.end());
+    return msg;
+}
+
+std::vector<int> recorded_reset_reasons() {
+    std::vector<int> values;
+    for (const auto &[name, value] : recorded_integers) {
+        if (std::string_view(name) == "esp_reset") {
+            values.push_back(value);
+        }
+    }
+    return values;
 }
 
 void esp_sends(std::vector<uint8_t> msg) {
@@ -142,4 +168,60 @@ TEST_CASE("espif: get_ap_info() drops a late reply for the same index", "[espif]
     REQUIRE(espif::scan::get_ap_info(4, buffer, needs_password) == ERR_OK);
     CHECK(std::all_of(buffer.begin(), buffer.end(), [](uint8_t b) { return b == 'A'; }));
     freertos::on_wait = nullptr;
+}
+
+TEST_CASE("espif: the start message gives the reset reason of the ESP", "[espif]") {
+    reset();
+    recorded_integers.clear();
+    netif esp_netif {};
+    esp_operating_mode = ESPIF_WAIT_INIT;
+
+    auto msg = devinfo({ 6 }); // ESP_RST_TASK_WDT
+    uart_input(msg.data(), msg.size(), &esp_netif);
+
+    CHECK(recorded_reset_reasons() == std::vector<int> { 6 });
+    CHECK(esp_operating_mode == ESPIF_NEED_AP);
+    CHECK(esp_netif.hwaddr[5] == 0x2d);
+}
+
+TEST_CASE("espif: a start message with only the MAC records an unknown reset reason", "[espif]") {
+    reset();
+    recorded_integers.clear();
+    netif esp_netif {};
+    esp_operating_mode = ESPIF_WAIT_INIT;
+
+    auto msg = devinfo({});
+    uart_input(msg.data(), msg.size(), &esp_netif);
+
+    CHECK(recorded_reset_reasons() == std::vector<int> { -1 });
+    CHECK(esp_operating_mode == ESPIF_NEED_AP);
+}
+
+TEST_CASE("espif: the parser finds the next message after a long start message", "[espif]") {
+    reset();
+    recorded_integers.clear();
+    netif esp_netif {};
+    esp_operating_mode = ESPIF_WAIT_INIT;
+
+    // Two bytes more than this printer knows: a newer ESP firmware can append more.
+    auto msg = devinfo({ 4, 0x77, 0x88 });
+    const auto second = devinfo({ 1 });
+    msg.insert(msg.end(), second.begin(), second.end());
+    uart_input(msg.data(), msg.size(), &esp_netif);
+
+    CHECK(recorded_reset_reasons() == std::vector<int> { 4, 1 });
+}
+
+TEST_CASE("espif: the reset reason can arrive in a separate UART chunk", "[espif]") {
+    reset();
+    recorded_integers.clear();
+    netif esp_netif {};
+    esp_operating_mode = ESPIF_WAIT_INIT;
+
+    auto msg = devinfo({ 2 }); // ESP_RST_EXT
+    uart_input(msg.data(), msg.size() - 1, &esp_netif);
+    CHECK(recorded_reset_reasons().empty());
+    uart_input(msg.data() + msg.size() - 1, 1, &esp_netif);
+
+    CHECK(recorded_reset_reasons() == std::vector<int> { 2 });
 }

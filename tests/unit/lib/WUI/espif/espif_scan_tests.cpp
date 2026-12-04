@@ -176,10 +176,10 @@ TEST_CASE("espif: the start message gives the reset reason of the ESP", "[espif]
     netif esp_netif {};
     esp_operating_mode = ESPIF_WAIT_INIT;
 
-    auto msg = devinfo({ 6 }); // ESP_RST_TASK_WDT
+    auto msg = devinfo({ 7 }); // ESP_RST_WDT
     uart_input(msg.data(), msg.size(), &esp_netif);
 
-    CHECK(recorded_reset_reasons() == std::vector<int> { 6 });
+    CHECK(recorded_reset_reasons() == std::vector<int> { 7 });
     CHECK(esp_operating_mode == ESPIF_NEED_AP);
     CHECK(esp_netif.hwaddr[5] == 0x2d);
 }

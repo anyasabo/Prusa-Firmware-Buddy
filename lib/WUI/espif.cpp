@@ -449,8 +449,12 @@ void espif_input_once(struct netif *netif) {
 
 /// Value of esp_reset_reason_t of the ESP8266 RTOS SDK, or -1 if the ESP firmware does not send it.
 /// The printer cannot read the ESP log, so this is the only sign of why the ESP restarted.
-/// The SDK reports a task watchdog timeout as an exception, and its restart after a panic can show
-/// as "other watchdog". Thus read both as a crash of the ESP firmware.
+/// The SDK never reports the task or the interrupt watchdog. A task watchdog timeout is a panic,
+/// and the restart after a panic can show as "other watchdog". Thus read "exception" and "other
+/// watchdog" as a crash of the ESP firmware. See
+/// https://github.com/espressif/ESP8266_RTOS_SDK/blob/a192988b7906680440213eefc730d99dec0ce237/components/esp8266/source/task_wdt.c#L32-L37
+/// https://github.com/espressif/ESP8266_RTOS_SDK/blob/a192988b7906680440213eefc730d99dec0ce237/components/freertos/port/esp8266/panic.c#L140-L146
+/// https://github.com/espressif/ESP8266_RTOS_SDK/blob/a192988b7906680440213eefc730d99dec0ce237/components/esp8266/source/reset_reason.c#L63-L91
 static const char *reset_reason_name(int reason) {
     static constexpr const char *names[] = {
         "unknown", "power-on", "external pin", "software", "exception", "interrupt watchdog",

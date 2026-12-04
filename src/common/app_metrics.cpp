@@ -529,8 +529,8 @@ void record_ps_debug_events() {
 // first refresh after each start of the timer can also count as late, so ps_late grows by at most
 // one at each start of phase stepping (boot, homing, calibration).
 // Not counted: the refreshes that the rest fast path (M9959 P1) or a relaxed stop skips. With P1, an
-// axis at rest tries the bus only once in 20 refreshes. An enable or disable of an axis also adds
-// ps_bus_busy (driver register reads). For an A/B test of tmc_e, compare windows at the same P and
+// axis at rest tries the bus only once in 20 refreshes. An enable or disable of an axis can add
+// ps_bus_busy for the other axis (driver register access). For an A/B test of tmc_e, compare windows at the same P and
 // with no homing or calibration.
 // With burst stepping, no refresh takes the bus, so ps_bus_busy stays 0.
 METRIC_DEF(ps_stalls, "ps_stalls", METRIC_VALUE_CUSTOM, 10'000, METRIC_ENABLED);
@@ -589,7 +589,7 @@ void record_e_motor() {
 #if AXIS_IS_TMC(E0) && AXIS_DRIVER_TYPE_E0(TMC2130) && !HAS_TOOLCHANGER()
     METRIC_DEF(metric_tmc_e, "tmc_e", METRIC_VALUE_CUSTOM, 0, METRIC_DISABLED);
     // The duration of each DRV_STATUS call for tmc_e [us]. It contains the whole time that phase stepping
-    // cannot refresh, plus a wait at the start during which phase stepping still runs: an upper limit.
+    // cannot refresh, plus a wait for the mutex and for a starved ISR: an upper limit.
     METRIC_DEF(metric_tmc_e_us, "tmc_e_us", METRIC_VALUE_INTEGER, 0, METRIC_ENABLED);
     static auto tmc_e_should_record = RateLimiter<uint32_t>(1000);
     if (metric_tmc_e.enabled && tmc_e_should_record.check(ticks_ms())) {

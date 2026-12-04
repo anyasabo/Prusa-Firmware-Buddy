@@ -35,12 +35,12 @@ METRIC_DEF(metric_loadcell, "loadcell", METRIC_VALUE_CUSTOM, 0, METRIC_DISABLED)
 METRIC_DEF(metric_loadcell_hp, "loadcell_hp", METRIC_VALUE_FLOAT, 0, METRIC_DISABLED);
 METRIC_DEF(metric_loadcell_xy, "loadcell_xy", METRIC_VALUE_FLOAT, 0, METRIC_DISABLED);
 METRIC_DEF(metric_loadcell_age, "loadcell_age", METRIC_VALUE_INTEGER, 0, METRIC_DISABLED);
-METRIC_DEF(metric_loadcell_value, "loadcell_value", METRIC_VALUE_FLOAT, 0, METRIC_DISABLED);
+METRIC_DEF(metric_loadcell_value, "loadcell_value", METRIC_VALUE_FLOAT, 0, METRIC_ENABLED);
 METRIC_DEF(mbl, "mbl", METRIC_VALUE_CUSTOM, 0, METRIC_DISABLED);
 #if HAS_LOADCELL_HX717()
 // One record for each G28 that homes XY and then Z: the data to set a limit for the liveness check
 METRIC_DEF(metric_lc_live, "lc_live", METRIC_VALUE_CUSTOM, 0, METRIC_ENABLED);
-// The raw level and noise of each second. The metric loadcell_value (each sample) is too large to keep on.
+// The raw level and noise of each second, for a metrics host that keeps only one value of each series in 30 s.
 METRIC_DEF(metric_lc_raw, "lc_raw", METRIC_VALUE_CUSTOM, 0, METRIC_ENABLED);
 /// One record for each pause from an overload (see Loadcell::report_overload()): the tared load [g]
 METRIC_DEF(metric_loadcell_overload, "lc_ovl", METRIC_VALUE_FLOAT, 0, METRIC_ENABLED);

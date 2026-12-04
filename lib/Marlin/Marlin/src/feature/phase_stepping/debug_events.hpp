@@ -33,6 +33,8 @@ struct ProblemCounts {
     std::atomic<uint32_t> stalled_refreshes; ///< Sum of Stalled::number_of_iteration (refreshes of the axis with no target)
     std::atomic<uint32_t> speed_changes; ///< SuddenSpeedChange events (more than 20 mm/s)
     std::atomic<uint32_t> big_speed_changes; ///< SuddenSpeedChange events of more than big_speed_change mm/s
+    std::atomic<uint32_t> bus_busy_refreshes; ///< Refreshes that sent nothing because a task held or wanted the driver bus
+    std::atomic<uint32_t> late_refreshes; ///< Refreshes that sent nothing because the ISR ran too late
 
     static constexpr float big_speed_change = 100.0f;
 

@@ -775,6 +775,7 @@ static FORCE_INLINE FORCE_OFAST void refresh_axis(
         // If the ISR handler was delayed, we don't have enough time to process
         // the update. Abort the update so we can catch up.
         mark_missed_transaction(axis_state);
+        ProblemCounts::add(problem_counts[axis_index].late_refreshes);
         motor_serial_lock_mark_isr_starved();
         return;
     }
@@ -782,6 +783,7 @@ static FORCE_INLINE FORCE_OFAST void refresh_axis(
 #if !HAS_BURST_STEPPING()
     if (!phase_stepping::spi::initialize_transaction()) {
         mark_missed_transaction(axis_state);
+        ProblemCounts::add(problem_counts[axis_index].bus_busy_refreshes);
         return;
     }
 #endif

@@ -163,7 +163,7 @@ void IRAM_ATTR wifi_init_sta(void) {
 
 // The ESP writes its panic and watchdog output to UART1, which the printer does not read. Thus the
 // start message carries the reset reason after the MAC. A printer that reads only the MAC skips
-// this byte, because it then searches for the next intron.
+// this byte in its search for the next intron. The values (0 to 11) cannot be the first intron byte.
 static uint8_t reset_reason;
 
 static void IRAM_ATTR send_device_info() {

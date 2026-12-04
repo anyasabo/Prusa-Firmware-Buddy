@@ -212,6 +212,24 @@ TEST_CASE("espif: the parser finds the next message after a long start message",
     CHECK(recorded_reset_reasons() == std::vector<int> { 4, 1 });
 }
 
+TEST_CASE("espif: a parser reset between the MAC and the reset reason drops the message", "[espif]") {
+    reset();
+    recorded_integers.clear();
+    netif esp_netif {};
+    esp_operating_mode = ESPIF_WAIT_INIT;
+
+    auto msg = devinfo({ 4 });
+    uart_input(msg.data(), msg.size() - 1, &esp_netif);
+    reset_parser = true;
+    uart_input(msg.data() + msg.size() - 1, 1, &esp_netif);
+    CHECK(recorded_reset_reasons().empty());
+
+    // The parser works again for the next message.
+    msg = devinfo({ 1 });
+    uart_input(msg.data(), msg.size(), &esp_netif);
+    CHECK(recorded_reset_reasons() == std::vector<int> { 1 });
+}
+
 TEST_CASE("espif: the reset reason can arrive in a separate UART chunk", "[espif]") {
     reset();
     recorded_integers.clear();

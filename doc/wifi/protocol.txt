@@ -55,16 +55,22 @@ devinfo
        +                            Intron                             +
      8 |                                                               |
        +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-    12 |       0       |    Version    |               6               |
+    12 |       0       |    Version    |             6 or 7            |
        +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
     16 |                                                               |
        +              MAC              +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
-    20 |                               |
-       +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
+    20 |                               | Reset reason  |
+       +-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+-+
 
     Version:        ESP firmware version number. Must be 10 or higher.
 
     MAC:            MAC address of the ESP.
+
+    Reset reason:   Optional (Size 7). esp_reset_reason_t of the ESP8266
+                    RTOS SDK at boot. The ESP32 firmware does not send it.
+                    A printer that reads only the MAC finds the next
+                    message with the intron search. Thus a byte after the
+                    MAC must not be 'U' (0x55), the first intron byte.
 
 
 client_config

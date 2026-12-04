@@ -449,6 +449,8 @@ void espif_input_once(struct netif *netif) {
 
 /// Value of esp_reset_reason_t of the ESP8266 RTOS SDK, or -1 if the ESP firmware does not send it.
 /// The printer cannot read the ESP log, so this is the only sign of why the ESP restarted.
+/// The SDK reports a task watchdog timeout as an exception, and its restart after a panic can show
+/// as "other watchdog". Thus read both as a crash of the ESP firmware.
 static const char *reset_reason_name(int reason) {
     static constexpr const char *names[] = {
         "unknown", "power-on", "external pin", "software", "exception", "interrupt watchdog",
@@ -757,7 +759,8 @@ static void uart_input(uint8_t *data, size_t size, struct netif *netif) {
             break;
 
         case ResetReason:
-            // The intron search skips any later bytes that a newer ESP firmware appends.
+            // The intron search skips later bytes that a newer ESP firmware appends, if they do
+            // not look like the start of an intron.
             process_mac(mac_data, *c++, netif);
             state = Intron;
             break;

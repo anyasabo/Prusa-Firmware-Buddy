@@ -168,10 +168,11 @@ TEST_CASE("loadcell_health: noisy value with an implausible tared load raises ov
 
 TEST_CASE("loadcell_health: a sustained large real load raises overload, not implausible_value") {
     // A real push above the limit with a working sensor: the stream changes, so only the load is implausible.
+    // From -450k to +600k counts is about 20 kg at 0.0192 g per count.
     Rig rig;
     REQUIRE(rig.run(1'000'000, [&] { return Maybe { true, rig.noisy() - 450'000 }; }) == Fault::none);
-    CHECK(rig.run(1'900'000, [&] { return Maybe { true, rig.noisy() - 100'000, false }; }) == Fault::none);
-    CHECK(rig.run(200'000, [&] { return Maybe { true, rig.noisy() - 100'000, false }; }) == Fault::overload);
+    CHECK(rig.run(1'900'000, [&] { return Maybe { true, rig.noisy() + 600'000, false }; }) == Fault::none);
+    CHECK(rig.run(200'000, [&] { return Maybe { true, rig.noisy() + 600'000, false }; }) == Fault::overload);
     // When the load comes back, the fault clears
     CHECK(rig.run(1'000'000, [&] { return Maybe { true, rig.noisy() - 450'000 }; }) == Fault::none);
 }
@@ -204,8 +205,10 @@ TEST_CASE("loadcell_health: load_plausible") {
     // normal purges 1.3 to 2.4 kg, PC-CF and ASA purges up to at least 8.8 kg with a working sensor
     CHECK(LH::load_plausible(8'820.f, false, true));
     CHECK(LH::load_plausible(10'000.f, false, true));
-    // Separated bridge wires on the CORE One L: tare at -21 kg, then the input reads about -86 g
+    // Separated bridge wires on the CORE One L: tare at -21 kg, then the input reads about -86 g.
+    // The untared value in the probe log was -20.7 to -23.1 kg, so the low end must also be an overload.
     CHECK_FALSE(LH::load_plausible(21'000.f, false, true));
+    CHECK_FALSE(LH::load_plausible(20'600.f, false, true));
     // Upstream issue #3476 (MK4): connected about +15270 g untared, disconnected about -26570 g
     CHECK_FALSE(LH::load_plausible(-26'570.f - 15'270.f, false, true));
     // A probe (high precision mode) can push harder for a short time
@@ -217,12 +220,12 @@ TEST_CASE("loadcell_health: load_plausible") {
 TEST_CASE("loadcell_health: overload first, then a constant raw value raises implausible_value") {
     Rig rig;
     REQUIRE(rig.run(1'000'000, [&] { return Maybe { true, rig.noisy() }; }) == Fault::none);
-    // 1 s of a large load from a working sensor ...
-    REQUIRE(rig.run(1'000'000, [&] { return Maybe { true, rig.noisy() + 300'000, false }; }) == Fault::none);
+    // 1 s of a large load (about 19 kg) from a working sensor ...
+    REQUIRE(rig.run(1'000'000, [&] { return Maybe { true, rig.noisy() + 1'000'000, false }; }) == Fault::none);
     // ... then the raw value freezes. The overload limit is over first ...
-    CHECK(rig.run(1'100'000, [] { return Maybe { true, 300'000, false }; }) == Fault::overload);
+    CHECK(rig.run(1'100'000, [] { return Maybe { true, 1'000'000, false }; }) == Fault::overload);
     // ... and when the raw limit is over too, the broken sensor wins.
-    rig.run(1'000'000, [] { return Maybe { true, 300'000, false }; });
+    rig.run(1'000'000, [] { return Maybe { true, 1'000'000, false }; });
     CHECK(rig.health.check(rig.now_us) == Fault::implausible_value);
 }
 

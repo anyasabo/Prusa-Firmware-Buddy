@@ -72,7 +72,9 @@ public:
     /// The self test accepts a tap of 500 to 2000 g. FailureOnLoadAboveEnforcer uses 3000 g during probe moves.
     /// The nozzle cooling from 170 to 35 degC moved the load by about -570 g on a CORE One L.
     /// The stock purge line gave at least 8.8 kg, so a limit of 5 kg stopped normal prints.
-    /// A separation of the bridge wires on a CORE One L gave about +21 kg: the limit must stay below that.
+    /// A separation of the bridge wires on a CORE One L gave about +21 kg (untared values of -20.7 to -23.1 kg):
+    /// the limit must stay below that. On a printer with a smaller bridge offset, a separation after the tare
+    /// stays below the limit and is not caught: an MK4 in upstream issue #3476 read about +15.3 kg untared.
     static constexpr float max_plausible_load_g = 18000.f;
 
     /// @param tared_load_g Load relative to the last tare

@@ -524,10 +524,15 @@ void record_ps_debug_events() {
 // ps_stalls: Stalled events. ps_stall_its: refreshes of the axis with no target (each axis is
 // refreshed at 20 kHz on the CORE One, thus 50 us each, and at 10 kHz with burst stepping). ps_spd_chgs: SuddenSpeedChange events (more than 20 mm/s).
 // ps_spd_big: SuddenSpeedChange events of more than 100 mm/s.
+// ps_bus_busy: refreshes that sent nothing because a task held or wanted the driver bus (for example
+// a register read for tmc_e). ps_late: refreshes that sent nothing because the ISR ran too late.
+// With burst stepping, no refresh takes the bus, so ps_bus_busy stays 0.
 METRIC_DEF(ps_stalls, "ps_stalls", METRIC_VALUE_CUSTOM, 10'000, METRIC_ENABLED);
 METRIC_DEF(ps_stall_its, "ps_stall_its", METRIC_VALUE_CUSTOM, 10'000, METRIC_ENABLED);
 METRIC_DEF(ps_spd_chgs, "ps_spd_chgs", METRIC_VALUE_CUSTOM, 10'000, METRIC_ENABLED);
 METRIC_DEF(ps_spd_big, "ps_spd_big", METRIC_VALUE_CUSTOM, 10'000, METRIC_ENABLED);
+METRIC_DEF(ps_bus_busy, "ps_bus_busy", METRIC_VALUE_CUSTOM, 10'000, METRIC_ENABLED);
+METRIC_DEF(ps_late, "ps_late", METRIC_VALUE_CUSTOM, 10'000, METRIC_ENABLED);
 
 void record_ps_problem_counts() {
     using namespace phase_stepping;
@@ -541,6 +546,8 @@ void record_ps_problem_counts() {
     record(ps_stall_its, &ProblemCounts::stalled_refreshes);
     record(ps_spd_chgs, &ProblemCounts::speed_changes);
     record(ps_spd_big, &ProblemCounts::big_speed_changes);
+    record(ps_bus_busy, &ProblemCounts::bus_busy_refreshes);
+    record(ps_late, &ProblemCounts::late_refreshes);
 }
 #endif
 
@@ -575,9 +582,13 @@ void record_e_motor() {
 #endif
 #if AXIS_IS_TMC(E0) && AXIS_DRIVER_TYPE_E0(TMC2130) && !HAS_TOOLCHANGER()
     METRIC_DEF(metric_tmc_e, "tmc_e", METRIC_VALUE_CUSTOM, 0, METRIC_DISABLED);
+    // The time of each tmc_e read [us], with the wait for the bus: the time that phase stepping cannot refresh
+    METRIC_DEF(metric_tmc_e_us, "tmc_e_us", METRIC_VALUE_INTEGER, 0, METRIC_ENABLED);
     static auto tmc_e_should_record = RateLimiter<uint32_t>(1000);
     if (metric_tmc_e.enabled && tmc_e_should_record.check(ticks_ms())) {
+        const uint32_t read_start_us = ticks_us();
         const uint32_t ds = stepperE0.DRV_STATUS();
+        metric_record_integer(&metric_tmc_e_us, static_cast<int>(ticks_diff(ticks_us(), read_start_us)));
         if (!buddy::drv_status_valid(ds)) {
             metric_record_custom(&metric_tmc_e, " bad=1i");
         } else {

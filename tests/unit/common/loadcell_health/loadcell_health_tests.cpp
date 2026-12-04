@@ -167,9 +167,7 @@ TEST_CASE("loadcell_health: noisy value with an implausible tared load raises ov
 }
 
 TEST_CASE("loadcell_health: a sustained large real load raises overload, not implausible_value") {
-    // CORE One L of the owner, 2026-12-02 08:53 UTC, ASA purge after the mesh: the raw value went from about
-    // -450k counts (the tare) to -170k..-29k counts, a tared load of about +5.4 to +8.1 kg, with a working
-    // sensor. The stream changes, so only the load is implausible.
+    // A real push above the limit with a working sensor: the stream changes, so only the load is implausible.
     Rig rig;
     REQUIRE(rig.run(1'000'000, [&] { return Maybe { true, rig.noisy() - 450'000 }; }) == Fault::none);
     CHECK(rig.run(1'900'000, [&] { return Maybe { true, rig.noisy() - 100'000, false }; }) == Fault::none);
@@ -202,6 +200,10 @@ TEST_CASE("loadcell_health: load_plausible") {
     CHECK(LH::load_plausible(-LH::max_plausible_load_g, false, true));
     CHECK_FALSE(LH::load_plausible(LH::max_plausible_load_g + 1.f, false, true));
     CHECK_FALSE(LH::load_plausible(-LH::max_plausible_load_g - 1.f, false, true));
+    // The stock purge line after the mesh on a CORE One L (2026-12-02 and 2026-12-04, 30 s windows of lc_raw):
+    // normal purges 1.3 to 2.4 kg, PC-CF and ASA purges up to at least 8.8 kg with a working sensor
+    CHECK(LH::load_plausible(8'820.f, false, true));
+    CHECK(LH::load_plausible(10'000.f, false, true));
     // Separated bridge wires on the CORE One L: tare at -21 kg, then the input reads about -86 g
     CHECK_FALSE(LH::load_plausible(21'000.f, false, true));
     // Upstream issue #3476 (MK4): connected about +15270 g untared, disconnected about -26570 g

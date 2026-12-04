@@ -18,8 +18,8 @@ namespace buddy {
 ///   check), a value at an ADC rail, or a value near a rail that still changes.
 /// - overload: the raw stream is plausible, but for more than implausible_timeout_us, the caller
 ///   told that no tared load was plausible. Two signatures, which this check cannot separate:
-///   - A real load on the nozzle. Measured on a CORE One L (2026-12-02): an ASA purge after the mesh
-///     gave a tared load of about +5.4 to +8.1 kg with a working sensor.
+///   - A real load on the nozzle. Measured on a CORE One L: the stock purge line after the mesh gives
+///     a tared load of 1.3 to 2.4 kg, and up to at least 8.8 kg with PC-CF or ASA, with a working sensor.
 ///   - The wires between the bridge and the HX717 separate during a print. Measured on a CORE One L:
 ///     the raw value went from about -1.1M counts (-21 kg untared) to about -4500 counts with
 ///     the normal noise. After the tare, this is a load of about +21 kg.
@@ -71,8 +71,9 @@ public:
     /// overload: a real push on the nozzle, or separated bridge wires.
     /// The self test accepts a tap of 500 to 2000 g. FailureOnLoadAboveEnforcer uses 3000 g during probe moves.
     /// The nozzle cooling from 170 to 35 degC moved the load by about -570 g on a CORE One L.
-    /// A separation of the bridge wires on a CORE One L gave about +21 kg.
-    static constexpr float max_plausible_load_g = 5000.f;
+    /// The stock purge line gave at least 8.8 kg, so a limit of 5 kg stopped normal prints.
+    /// A separation of the bridge wires on a CORE One L gave about +21 kg: the limit must stay below that.
+    static constexpr float max_plausible_load_g = 18000.f;
 
     /// @param tared_load_g Load relative to the last tare
     /// @param high_precision True during a probe: a probe can push harder for a short time

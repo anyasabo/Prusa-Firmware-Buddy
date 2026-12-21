@@ -61,7 +61,8 @@ void window_header_t::updateNetwork() {
 #if HAS_ESP()
     if (active_interface == NETDEV_ESP_ID) {
         const auto ticks_now = ticks_ms();
-        if (ticks_diff(ticks_now, last_wifi_strength_update_ms_) > 1000) {
+        // Unsigned: a signed difference is negative for a stamp older than 24.8 days, for example the initial 0.
+        if (ticks_now - last_wifi_strength_update_ms_ > 1000) {
             last_wifi_strength_update_ms_ = ticks_now;
 
             // Unknown signal -> show as "full signal" (to have some icon).

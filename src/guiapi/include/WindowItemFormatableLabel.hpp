@@ -82,7 +82,8 @@ public:
 protected:
     void Loop() override {
         const auto now = ticks_ms();
-        if (ticks_diff(now, last_update_ms_) < update_interval_ms_) {
+        // Unsigned: a signed difference is negative for a stamp older than 24.8 days, for example the initial 0.
+        if (now - last_update_ms_ < update_interval_ms_) {
             return;
         }
         last_update_ms_ = now;

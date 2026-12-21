@@ -83,7 +83,7 @@ void print_utils_loop() {
 
     static uint32_t current_time = ticks_ms();
 
-    if (!TaskDeps::check(TaskDeps::Dependency::autostart_done) && ticks_ms() >= current_time + rescan_delay) {
+    if (!TaskDeps::check(TaskDeps::Dependency::autostart_done) && ticks_ms() - current_time >= rescan_delay) {
         current_time += rescan_delay;
         const bool storage_ready = usb_host::is_media_inserted()
 #if HAS_POWER_PANIC()

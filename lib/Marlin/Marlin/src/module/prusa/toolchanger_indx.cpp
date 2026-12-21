@@ -266,7 +266,9 @@ void PrusaToolChanger::check_nozzle_presence_during_print() {
     }
 
     const uint32_t now = ticks_ms();
-    if (ticks_diff(now, last_print_nozzle_check_ms) < int32_t(PRINT_NOZZLE_CHECK_PERIOD_MS)) {
+    // Unsigned: a signed difference is negative for a stamp older than 24.8 days, for example after 24.8 days
+    // with no print.
+    if (now - last_print_nozzle_check_ms < PRINT_NOZZLE_CHECK_PERIOD_MS) {
         return;
     }
     last_print_nozzle_check_ms = now;

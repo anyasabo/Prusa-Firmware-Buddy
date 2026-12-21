@@ -36,7 +36,7 @@ void BedFan::set_pwm(uint8_t pwm) {
 bool BedFan::is_rpm_ok() {
     static constexpr uint32_t rpm_start_delay_ms = 5000;
     const auto bed_fan_rpms = get_rpm();
-    if (!bed_fan_rpms.has_value() || start_timestamp_ms == 0 || ticks_diff(start_timestamp_ms + rpm_start_delay_ms, ticks_ms()) >= 0) {
+    if (!bed_fan_rpms.has_value() || start_timestamp_ms == 0 || ticks_ms() - start_timestamp_ms <= rpm_start_delay_ms) {
         return true;
     }
 

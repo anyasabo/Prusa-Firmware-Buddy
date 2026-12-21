@@ -406,6 +406,11 @@ feedRate_t homing_feedrate(const AxisEnum) {
     return 50;
 }
 
+// The fake world has no Z end to back off from.
+uint8_t do_unhomed_z_move(const float distance) {
+    return do_homing_move(Z_AXIS, distance, HOMING_FEEDRATE_INVERTED_Z, false, true);
+}
+
 uint8_t do_homing_move(const AxisEnum axis, const float distance, const feedRate_t, bool, bool) {
     if (axis == Y_AXIS) {
         // bump_to_dock: the move stops when the head hits the nozzle in the dock

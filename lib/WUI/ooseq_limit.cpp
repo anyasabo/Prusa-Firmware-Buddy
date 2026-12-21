@@ -43,6 +43,12 @@
 // segments. Else it cannot keep even one segment of a normal upload.
 static_assert(ooseq_limit::INBOUND_PCB_BYTES >= ooseq_limit::INBOUND_PCB_SEGS * TCP_MSS);
 
+// Anyone on the network can open inbound connections; together they must
+// leave room for at least one full-size segment of the outbound (Connect)
+// connection.
+static_assert(ooseq_limit::GLOBAL_BYTES >= ooseq_limit::INBOUND_SHARE_BYTES + TCP_MSS);
+static_assert(ooseq_limit::GLOBAL_SEGS > ooseq_limit::INBOUND_SHARE_SEGS);
+
 namespace {
 
 // Well-known/server ports (0-1023, IANA range); our listeners (PrusaLink

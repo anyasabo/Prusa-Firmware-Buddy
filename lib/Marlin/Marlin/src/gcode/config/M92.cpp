@@ -24,14 +24,18 @@
 #include "../../module/planner.h"
 #include <cmath>
 #include <utils/variant_utils.hpp>
+#include <logging/log.hpp>
 #include <option/has_indx.h>
 
 #include <option/has_phase_stepping.h>
+#include <config_store/store_c_api.h>
 #if HAS_PHASE_STEPPING()
   #include <feature/phase_stepping/axes.hpp>
   #include <feature/phase_stepping/phase_stepping.hpp>
   #include <bsod/bsod.h>
 #endif
+
+LOG_COMPONENT_REF(Marlin);
 
 void report_M92(const bool echo=true, const int8_t e=-1) {
   if (echo) SERIAL_ECHO_START(); else SERIAL_CHAR(' ');
@@ -76,7 +80,7 @@ void report_M92(const bool echo=true, const int8_t e=-1) {
  *
  *#### Parameters
  *
- *  - `X` - Set current position on X axis
+ *  - `X` - Set steps-per-unit on X axis
  *  - `Y` - Set steps-per-unit on Y axis
  *  - `Z` - Set steps-per-unit on Z axis
  *  - `E` - Set steps-per-unit on E axis
@@ -150,6 +154,14 @@ void GcodeSuite::M92() {
         }
       }
     }
+
+#if HAS_PHASE_STEPPING()
+    if (phase_stepping::any_axis_enabled()
+      && (s.axis_steps_per_mm[X_AXIS] != get_steps_per_unit_x()
+      || s.axis_steps_per_mm[Y_AXIS] != get_steps_per_unit_y())) {
+        log_warning(Marlin, "Custom steps aren't supported with phase stepping enabled");
+    }
+#endif
 
     planner.apply_settings(s);
   }

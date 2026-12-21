@@ -7,6 +7,8 @@
 
 #include <option/has_gantry_squareness_check.h>
 #include <option/has_heaters_selftest_gcode.h>
+#include <option/has_htcontroller.h>
+#include <option/has_selftest.h>
 #include <option/has_esp.h>
 #include <option/has_fork_diagnostics.h>
 #include <option/has_toolchanger.h>
@@ -23,7 +25,7 @@
 #include <option/has_chamber_vents.h>
 #include <option/has_spool_join.h>
 #include <option/has_indx.h>
-#include <option/has_wastebin_fill_tracking.h>
+#include <option/has_wastebin_counter.h>
 #include <option/has_tool_offset_sensor.h>
 
 #include <gcode/gcode_parser.hpp>
@@ -186,11 +188,14 @@ void M1984(); //< Manually park a stuck nozzle into a dock
 #if HAS_GANTRY_SQUARENESS_CHECK()
 void M1988(); //< Gantry squareness wizard (S = silent measurement)
 #endif
-#if HAS_WASTEBIN_FILL_TRACKING()
-void M1986(); //< Empty the INDX nozzle-cleaner wastebin (pause, move aside, reset fill counter)
+#if HAS_WASTEBIN_COUNTER()
+void M1986(); //< Empty the wastebin / reset its counter
 #endif
 #if HAS_HEATERS_SELFTEST_GCODE()
 void M1987(); //< Heater selftest
+#endif
+#if HAS_HTCONTROLLER() && HAS_SELFTEST()
+void M1989(); //< Chamber heater selftest
 #endif
 
 void M9140(); //< Set normal (non-stealth) mode

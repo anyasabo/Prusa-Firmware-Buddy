@@ -14,7 +14,7 @@
 #include <option/has_mmu2.h>
 #include <option/has_e2ee_support.h>
 #include <option/has_internal_storage_flash.h>
-#include <option/has_wastebin_fill_tracking.h>
+#include <option/has_wastebin_counter.h>
 #include <option/has_lights_menu.h>
 #include <img_resources.hpp>
 #include <ScreenFactory.hpp>
@@ -90,7 +90,7 @@ using MI_MOVE_AXIS
     = MI_SCREEN<N_("Move Axis"), class ScreenMenuMove, &img::move_16x16>;
 
 using MI_METRICS_SETTINGS
-    = MI_SCREEN<N_("Metrics & Log"), class ScreenMenuMetricsSettings>;
+    = MI_SCREEN<N_("Metrics & Log"), class ScreenMenuMetricsSettings, &img::metrics_16x16>;
 
 using MI_ETH_SETTINGS
     = MI_SCREEN<N_("Ethernet"), class ScreenMenuEthernetSettings, &img::lan_16x16>;
@@ -104,7 +104,7 @@ using MI_MESSAGES
     = MI_SCREEN<N_("Message History"), class screen_messages_data_t>;
 
 using MI_PRUSA_CONNECT
-    = MI_SCREEN<N_("Prusa Connect"), class ScreenMenuConnect>;
+    = MI_SCREEN<N_("Prusa Connect"), class ScreenMenuConnect, &img::connect_16x16>;
 
 using MI_PRUSALINK
     = MI_SCREEN<N_("PrusaLink"), class ScreenMenuPrusaLink>;
@@ -127,7 +127,7 @@ using MI_HARDWARE
 using MI_HELP_FW_UPDATE
     = MI_SCREEN<N_("Firmware Update"), class ScreenHelpFWUpdate, &img::question_16x16>;
 
-#if HAS_WASTEBIN_FILL_TRACKING()
+#if HAS_WASTEBIN_COUNTER()
 using MI_WASTEBIN
     = MI_SCREEN<N_("Nozzle Cleaner"), class ScreenMenuWastebin>;
 #endif
@@ -256,3 +256,6 @@ public:
 using MI_E2EE
     = MI_SCREEN<N_("Encryption"), class ScreenMenuE2ee, &img::padlock_16x16>;
 #endif
+
+using MI_PRINTER_FUNCTIONS
+    = MI_SCREEN<N_("Printer Functions"), class ScreenMenuPrinterFunctions>;

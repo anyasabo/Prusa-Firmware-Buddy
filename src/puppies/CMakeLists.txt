@@ -1,6 +1,9 @@
 # Cmake for puppies (Dwarf + Modular bed)
 
-target_sources(firmware PUBLIC modbus.cpp puppy_task.cpp PuppyBus.cpp PuppyModbus.cpp time_sync.cpp)
+target_sources(
+  firmware PUBLIC communication_status.cpp modbus.cpp puppy_task.cpp PuppyBus.cpp PuppyModbus.cpp
+                  time_sync.cpp
+  )
 
 target_link_libraries(firmware PRIVATE crc modbus)
 
@@ -55,6 +58,11 @@ endif()
 if(HAS_TOOL_OFFSET_SENSOR)
   target_sources(firmware PUBLIC tool_offset_sensor.cpp)
   target_link_libraries(firmware PUBLIC tool_offset_sensor)
+endif()
+
+if(HAS_HTCONTROLLER)
+  target_sources(firmware PUBLIC htcontroller.cpp)
+  target_link_libraries(firmware PUBLIC htcontroller)
 endif()
 
 if(HAS_MMU2)

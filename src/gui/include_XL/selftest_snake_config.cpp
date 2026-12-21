@@ -10,6 +10,7 @@
     #include <feature/chamber/chamber.hpp>
 #endif
 #include <option/xl_enclosure_support.h>
+#include <option/has_htcontroller.h>
 #include <option/has_toolchanger.h>
 #if HAS_TOOLCHANGER()
     #include <module/prusa/toolchanger.h>
@@ -47,12 +48,15 @@ TestResult get_test_result(Action action, ToolMask tool) {
                 return sr.evaluate_fans(e);
             });
 #if HAS_CHAMBER_API()
-        switch (buddy::chamber().backend()) {
+        switch (buddy::chamber().fan_backend()) {
     #if XL_ENCLOSURE_SUPPORT()
         case buddy::Chamber::Backend::xl_enclosure:
             res = test_result::evaluate_results(res, config_store().xl_enclosure_fan_selftest_result.get());
             break;
     #endif /* XL_ENCLOSURE_SUPPORT() */
+    #if HAS_HTCONTROLLER()
+        case buddy::Chamber::Backend::htcontroller: // fan_backend() maps it to the enclosure fan or none
+    #endif
         case buddy::Chamber::Backend::none:
             break;
         }
@@ -121,6 +125,10 @@ TestResult get_test_result(Action action, ToolMask tool) {
         return merge_hotends(tool, [&](const PhysicalToolIndex e) {
             return sr.get_gearbox(e);
         });
+#if HAS_HTCONTROLLER()
+    case Action::ChamberHeater:
+        return config_store().selftest_result_htcontroller.get();
+#endif
     case Action::_count:
         break;
     }
@@ -157,6 +165,9 @@ uint64_t get_test_mask(Action action) {
     case Action::FilamentSensorCalibration:
     case Action::Fans:
     case Action::PhaseSteppingCalibration:
+#if HAS_HTCONTROLLER()
+    case Action::ChamberHeater:
+#endif
     case Action::_count:
         // Implemented as a gcode/invalid
         bsod_unreachable();

@@ -8,7 +8,14 @@
 #include <Marlin/src/module/planner.h>
 #include <Marlin/src/module/temperature.h>
 #include <option/has_indx.h>
+#include <option/has_wastebin_fill_tracking.h>
+#if HAS_WASTEBIN_FILL_TRACKING()
+    #include <feature/wastebin_watcher/wastebin_watcher.hpp>
+#endif
 #include <feature/print_status_message/print_status_message_guard.hpp>
+#if HAS_INDX()
+    #include <mapi/parking.hpp>
+#endif
 
 #if HAS_INDX()
 // The config folds the park point into self-contained constants (SanityCheck.h expands it in every TU);
@@ -216,6 +223,11 @@ namespace {
     bool ensure_safe_cleaning() {
         return is_inside_bin() || load_and_execute(Sequence::enter_cleaner);
     }
+
+    /// Bin travel crosses the unprobed bed edge without MBL; bed height does not affect cleaning.
+    void lower_bed_for_bin_travel() {
+        mapi::park({ .z = mapi::ParkingPosition::AtLeast { .above_print = 3.0f } });
+    }
 } // namespace
 #endif
 
@@ -247,6 +259,8 @@ bool load_and_execute(Sequence seq) {
     case Sequence::enter_cleaner:
         if (is_inside_bin()) {
             seq = Sequence::enter_cleaner_from_inside;
+        } else {
+            lower_bed_for_bin_travel();
         }
         break;
     case Sequence::enter_cleaner_from_inside:
@@ -255,6 +269,7 @@ bool load_and_execute(Sequence seq) {
         if (!is_inside_bin()) {
             return true;
         }
+        lower_bed_for_bin_travel();
         break;
     default:
         if (!ensure_safe_cleaning()) {
@@ -284,6 +299,10 @@ bool load_and_execute(Sequence seq) {
         }
         idle(true);
     }
+
+#if HAS_WASTEBIN_FILL_TRACKING()
+    WastebinWatcher::instance().account_sequence(seq);
+#endif
 
     return true;
 }

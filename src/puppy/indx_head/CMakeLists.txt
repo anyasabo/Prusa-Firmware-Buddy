@@ -65,6 +65,7 @@ target_sources(
           src/hotend_temp_compensation.cpp
           src/main.cpp
           src/modbus.cpp
+          src/print_fan.cpp
           src/ringdown.cpp
           src/rtt.cpp
           src/spi_task.cpp
@@ -72,7 +73,6 @@ target_sources(
           src/stdlib.cpp
           src/system.c
           src/timing.cpp
-          src/watchdog.cpp
   )
 
 target_link_libraries(
@@ -93,6 +93,8 @@ target_link_libraries(
           cortex-m0-atomic
           tpis
           coroutines
+          puppy_shared_watchdog
+          fanctl
   )
 
 target_include_directories(firmware PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}/src")

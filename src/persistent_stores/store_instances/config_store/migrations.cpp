@@ -205,7 +205,7 @@ namespace migrations {
 
         using OldEnabled = decltype(DeprecatedStore::xl_enclosure_flags);
         using NewEnabled = decltype(CurrentStore::xl_enclosure_enabled);
-        using NewPrintFiltrationEnabled = decltype(CurrentStore::chamber_post_print_filtration_enable);
+        using NewPrintFiltrationEnabled = decltype(CurrentStore::chamber_print_filtration_enable);
         using NewPostPrintFiltrationEnabled = decltype(CurrentStore::chamber_post_print_filtration_enable);
         using NewWarningShown = decltype(CurrentStore::chamber_filter_early_expiration_warning_shown);
         using NewExpirationTimestamp = decltype(CurrentStore::chamber_filter_expiration_postpone_timestamp_1024);
@@ -223,7 +223,7 @@ namespace migrations {
         struct old_variables {
             OldEnabled::value_type saved_flags = OldEnabled::default_val;
             OldFilterTimer::value_type saved_filter_timer = OldFilterTimer::default_val;
-            OldFanRPM::value_type saved_fan_manual = OldFilterTimer::default_val;
+            OldFanRPM::value_type saved_fan_manual = OldFanRPM::default_val;
             OldPostPrintDuration::value_type saved_post_print_dur = OldPostPrintDuration::default_val;
         };
 
@@ -340,5 +340,14 @@ namespace migrations {
         using NewItem = decltype(CurrentStore::fsensor_enabled);
         backend.save_migration_item<NewItem::value_type>(NewItem::hashed_id, old_value);
     }
+
+#if HAS_WASTEBIN_COUNTER()
+    void wastebin_droppings(journal::Backend &backend) {
+        const auto old_value = read_old_item_value<decltype(DeprecatedStore::wastebin_droppings_v1)>(backend);
+
+        using NewItem = decltype(CurrentStore::wastebin_droppings);
+        backend.save_migration_item<NewItem::value_type>(NewItem::hashed_id, static_cast<float>(old_value));
+    }
+#endif
 } // namespace migrations
 } // namespace config_store_ns

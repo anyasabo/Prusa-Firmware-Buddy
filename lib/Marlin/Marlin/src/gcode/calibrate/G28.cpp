@@ -935,6 +935,11 @@ public:
     return planner.draining();
   }
 
+  bool printing() override {
+    // A USB-streamed print counts as a print only when it runs with the serial printing screen
+    return marlin_server::is_printing();
+  }
+
   void move_to_start() override {
     // Move to the home position via a parking move. Refinement can now be done separately to the imprecise homing and the head can be anywhere,
     // so we need the collision avoidance of a parking move (e.g. to navigate around the nozzle cleaner / wastebin on INDX/iX).
@@ -961,9 +966,17 @@ public:
     return corexy_rehome_xy(fr_mm_s);
   }
 
-  bool calibrate_sensitivity() override {
+  std::span<const uint16_t> measure_currents() override {
 #if HAS_TRINAMIC && defined(XY_HOMING_MEASURE_SENS_MIN)
-    return corexy_sens_calibrate(fr_mm_s);
+    return corexy_measure_currents();
+#else
+    bsod_unreachable();
+#endif
+  }
+
+  bool calibrate_sensitivity(uint16_t current) override {
+#if HAS_TRINAMIC && defined(XY_HOMING_MEASURE_SENS_MIN)
+    return corexy_sens_calibrate(fr_mm_s, current);
 #else
     bsod_unreachable();
 #endif
@@ -1018,8 +1031,20 @@ public:
   }
 
   corexy_refine::FailureAnswer ask_failure(corexy_refine::FailureWarning warning) override {
-    const auto warning_type = (warning == corexy_refine::FailureWarning::calibrate_from_menu) ? WarningType::HomingCalibrationFromMenuNeeded : WarningType::HomingRefinementFailed;
+    const WarningType warning_type = [&] {
+      switch (warning) {
+      case corexy_refine::FailureWarning::refinement_failed:
+        return WarningType::HomingRefinementFailed;
+      case corexy_refine::FailureWarning::calibrate_from_menu:
+        return WarningType::HomingCalibrationFromMenuNeeded;
+      case corexy_refine::FailureWarning::calibrate_in_place:
+        return WarningType::HomingCalibrationInPlaceNeeded;
+      }
+      bsod_unreachable();
+    }();
     switch(marlin_server::prompt_warning(warning_type)) {
+    case Response::Calibrate:
+      return corexy_refine::FailureAnswer::calibrate;
     case Response::Retry:
       return corexy_refine::FailureAnswer::retry;
     case Response::Abort:

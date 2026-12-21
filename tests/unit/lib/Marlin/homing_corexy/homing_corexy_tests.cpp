@@ -41,7 +41,7 @@ TEST_CASE("corexy_rehome_xy homes X far from the vent lever, with no Y move", "[
         fake::reset(150, 150);
         REQUIRE(corexy_rehome_xy(fr));
         world.homes.clear();
-        REQUIRE(corexy_sens_calibrate(fr));
+        REQUIRE(corexy_sens_calibrate(fr, corexy_measure_currents().front()));
     }
     REQUIRE(world.wall_crashes == 0);
     REQUIRE(world.homes.size() >= 2);
@@ -147,7 +147,7 @@ TEST_CASE("refinement gives the same home after stall errors", "[homing_corexy]"
     }
     fake::reset(200, 100, 300, 700, steps_per_mm);
     REQUIRE(corexy_rehome_xy(fr));
-    REQUIRE(corexy_sens_calibrate(fr));
+    REQUIRE(corexy_sens_calibrate(fr, corexy_measure_currents().front()));
     REQUIRE(corexy_rehome_xy(fr));
     REQUIRE(corexy_home_refine(fr, CoreXYCalibrationMode::force));
     const int32_t offset_a = world.offset_a;

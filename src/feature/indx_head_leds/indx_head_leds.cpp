@@ -4,6 +4,7 @@
 #include <puppies/INDX.hpp>
 #include <leds/status_leds_handler.hpp>
 #include <leds/side_strip_handler.hpp>
+#include <feature/light_dimming/light_dimmer.hpp>
 #include <indx_head/leds.hpp>
 #include <config_store/store_instance.hpp>
 #include <utils/color.hpp>
@@ -43,14 +44,6 @@ namespace {
 
     constexpr Color color_off = Color::from_rgb(0, 0, 0);
 
-    // Alert states stay lit at full brightness even while the chamber is dimmed,
-    // so a problem remains visible when nobody is interacting with the printer.
-    constexpr bool is_alert(StateAnimation state) {
-        return state == StateAnimation::Warning
-            || state == StateAnimation::Error
-            || state == StateAnimation::PowerPanic;
-    }
-
     constexpr Color scale(Color c, uint8_t brightness) {
         return Color::from_rgb((c.r * brightness) / 255, (c.g * brightness) / 255, (c.b * brightness) / 255);
     }
@@ -68,11 +61,8 @@ namespace {
 
         const auto animation = leds::StatusLedsHandler::instance().current_animation();
 
-        // Follow the chamber light: share its two brightness levels and dim on the same inactivity.
-        auto &chamber = leds::SideStripHandler::instance();
-        const uint8_t brightness = chamber.is_dimmed() && !is_alert(animation)
-            ? chamber.get_dimmed_brightness()
-            : chamber.get_max_brightness();
+        // Follow the chamber light brightness and dim together with the other lights.
+        const uint8_t brightness = buddy::LightDimmer::instance().brightness(leds::SideStripHandler::instance().get_max_brightness(), buddy::DimDuringAlerts::no);
 
         return { animation, brightness };
     }

@@ -17,7 +17,9 @@ void printerHash(char *str, size_t size) {
     psa_hash_update(&ctx, otp_get_STM32_UUID()->uuid, sizeof(otp_get_STM32_UUID()->uuid));
 
     /// MAC
-    psa_hash_update(&ctx, otp_get_mac_address()->mac, sizeof(otp_get_mac_address()->mac));
+    if (const auto mac = otp_get_mac_address(); mac.has_value()) {
+        psa_hash_update(&ctx, mac->data(), mac->size());
+    }
 
     /// SN
     psa_hash_update(&ctx, reinterpret_cast<const unsigned char *>(serial_nr.begin()), serial_nr_len);

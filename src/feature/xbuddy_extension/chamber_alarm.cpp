@@ -1,6 +1,6 @@
 #include "chamber_alarm.hpp"
 
-#include "cooling.hpp"
+#include <feature/chamber/fan_cooling.hpp>
 
 namespace buddy {
 

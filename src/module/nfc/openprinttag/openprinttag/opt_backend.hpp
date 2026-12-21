@@ -61,7 +61,8 @@ public:
 
     struct TagInfo {
         /// Region for TLV records - that's where the OPTReader operates on
-        PayloadSpan tlv_span;
+        /// Within the tag memory for a well-formed tag; the size may be negative for a malformed one, which the reader rejects.
+        UncheckedPayloadSpan tlv_span;
     };
 
     using Event = std::variant<TagDetectedEvent, TagLostEvent>;
@@ -100,6 +101,7 @@ public:
 
 public:
     /// Reads \p buffer.size() bytes from \p tag into \p buffer, starting at position \p start
+    /// \p buffer content is unspecified after a failure.
     /// \returns whether the operation was successful
     [[nodiscard]] virtual IOResult<void> read(TagID tag, PayloadPos start, const WritableBytes &buffer) = 0;
 

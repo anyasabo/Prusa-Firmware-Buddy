@@ -18,8 +18,10 @@ using std::min;
 // The serial output is not kept. Take the arguments, so that they count as used.
 template <typename... Args>
 inline void serial_discard(const Args &...) {}
-#define SERIAL_ECHOLN(...)     serial_discard(__VA_ARGS__)
-#define SERIAL_ECHOLNPAIR(...) serial_discard(__VA_ARGS__)
+#define SERIAL_ECHOLN(...)       serial_discard(__VA_ARGS__)
+#define SERIAL_ECHOLNPAIR(...)   serial_discard(__VA_ARGS__)
+#define SERIAL_ECHOPAIR(...)     serial_discard(__VA_ARGS__)
+#define SERIAL_ECHOLNPAIR_F(...) serial_discard(__VA_ARGS__)
 inline constexpr char physical_axis_codes[] = { 'A', 'B', 'C', 'E' };
 void idle(bool waiting = false, bool no_stepper_sleep = false);
 uint32_t ticks_us();

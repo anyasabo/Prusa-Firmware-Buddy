@@ -10,3 +10,5 @@ add_subdirectory(signal_processing)
 add_subdirectory(fanctl)
 add_subdirectory(fifo_coder)
 add_subdirectory(tpis)
+
+add_subdirectory(safety)

@@ -26,7 +26,9 @@
 #include <option/has_indx.h>
 #include <option/has_nozzle_cleaner.h>
 #include <option/has_heaters_selftest_gcode.h>
-#include <option/has_wastebin_fill_tracking.h>
+#include <option/has_htcontroller.h>
+#include <option/has_selftest.h>
+#include <option/has_wastebin_counter.h>
 
 #if HAS_LOADCELL()
     #include "loadcell.hpp"
@@ -349,12 +351,17 @@ bool GcodeSuite::process_parsed_command_custom(bool no_ok) {
             PrusaGcodeSuite::M1988();
             break;
 #endif
+#if HAS_HTCONTROLLER() && HAS_SELFTEST()
+        case 1989:
+            PrusaGcodeSuite::M1989();
+            break;
+#endif
 #if HAS_TOOL_OFFSET_SENSOR()
         case 1985:
             PrusaGcodeSuite::M1985();
             break;
 #endif
-#if HAS_WASTEBIN_FILL_TRACKING()
+#if HAS_WASTEBIN_COUNTER()
         case 1986:
             PrusaGcodeSuite::M1986();
             break;

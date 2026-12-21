@@ -103,7 +103,7 @@
 // Defaults for reset / fill in on load
 static const uint32_t   _DMA[] PROGMEM = DEFAULT_MAX_ACCELERATION;
 #if ENABLED(USE_PRUSA_EEPROM_AS_SOURCE_OF_DEFAULT_VALUES)
-// Only called by reset_motion() (compiled only when HAS_PLANNER, i.e. master boards - all have the config store)
+// Only called by reset() (compiled only when HAS_PLANNER, i.e. master boards - all have the config store)
 // Storeless boards (puppies) are planner-less, so the caller is compiled out there.
 static float get_steps_per_unit(size_t index) {
     switch (index) {
@@ -223,34 +223,19 @@ void MarlinSettings::reset_motion(const bool no_limits) {
   #endif /* HAS_PLANNER() */
 }
 
-#if HAS_PLANNER()
-/**
- * @brief Resets steps/mm of all axes to the values in the config store.
- *
- * This is not part of reset_motion(). Motion_Parameters::reset() calls reset_motion()
- * temporarily during G28, G123, ramming and other moves. It does not call
- * Planner::refresh_positioning(), and Motion_Parameters::load() does not restore steps/mm.
- * If reset_motion() reset steps/mm, a value from M92 was lost at the next G28, and
- * planner.settings.axis_steps_per_mm no longer agreed with planner.mm_per_step.
- * See https://github.com/prusa3d/Prusa-Firmware-Buddy/issues/4946
- */
-static void reset_steps_per_mm() {
-  auto s = planner.user_settings;
-  LOOP_XYZE_N(i) {
-    s.axis_steps_per_mm[i]  = get_steps_per_unit(i);
-    s.axis_msteps_per_mm[i] = get_steps_per_unit(i) * PLANNER_STEPS_MULTIPLIER;
-  }
-  planner.apply_settings(s);
-}
-#endif
-
 /**
  * M502 - Reset Configuration
  */
 void MarlinSettings::reset() {
   #if HAS_PLANNER()
-    // postprocess() at the end calls planner.refresh_positioning() for the new steps/mm.
-    reset_steps_per_mm();
+    {
+      auto s = planner.user_settings;
+      LOOP_XYZE_N(i) {
+        s.axis_steps_per_mm[i]  = get_steps_per_unit(i);
+        s.axis_msteps_per_mm[i] = get_steps_per_unit(i) * PLANNER_STEPS_MULTIPLIER;
+      }
+      planner.apply_settings(s);
+    }
     reset_motion();
   #endif
 

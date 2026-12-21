@@ -66,12 +66,13 @@ extern uint32_t SystemCoreClock;
 #define configENABLE_MPU                      0
 #define configUSE_PREEMPTION                  1
 #define configUSE_IDLE_HOOK                   0
-#define configUSE_TICK_HOOK                   0
+#define configUSE_TICK_HOOK                   1
 #define configUSE_MUTEXES                     1
 #define configUSE_RECURSIVE_MUTEXES           1
 #define configUSE_COUNTING_SEMAPHORES         1
 #define configTASK_NOTIFICATION_ARRAY_ENTRIES 2
 #define INCLUDE_vTaskDelay                    1
+#define INCLUDE_xTaskDelayUntil               1
 #define INCLUDE_vTaskSuspend                  1
 #define configCHECK_FOR_STACK_OVERFLOW        2
 

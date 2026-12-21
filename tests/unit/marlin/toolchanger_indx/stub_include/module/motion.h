@@ -109,5 +109,6 @@ void apply_motion_limits(xyz_pos_t &target);
 void update_software_endstops(const AxisEnum axis);
 bool axis_unhomed_error(uint8_t axis_bits = 0x07, AxisHomeLevel required_level = AxisHomeLevel::imprecise);
 uint8_t do_homing_move(const AxisEnum axis, const float distance, const feedRate_t fr_mm_s = 0.0, bool can_move_back_before_homing = false, bool homing_z_with_probe = true);
+uint8_t do_unhomed_z_move(const float distance);
 feedRate_t homing_feedrate(const AxisEnum a);
 void do_blocking_move_to_xy(const float &rx, const float &ry, const feedRate_t &fr_mm_s = 0.0f);

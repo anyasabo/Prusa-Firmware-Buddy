@@ -232,6 +232,19 @@ components:
     note: No NVD CPE (checked 2026-11-03). NVD has no st:stm32cubeh5 product.
     patches: []  # identical to upstream
 
+  lib/Drivers/CMSIS/Device/ST/STM32G4xx:
+    name: cmsis_device_g4
+    version: 1.2.2
+    repository: https://github.com/STMicroelectronics/cmsis_device_g4
+    upstream_commit: 371d9ecec9acc4d8b4baad36c8dc60cb9895baf7  # tag v1.2.2
+    subrepo_commit: 371d9ecec9acc4d8b4baad36c8dc60cb9895baf7
+    cpe: null
+    purl: pkg:github/stmicroelectronics/cmsis_device_g4@v1.2.2
+    supplier: "Organization: STMicroelectronics"
+    license: Apache-2.0
+    note: New in v9.2.0 (6015999c1), for the chamber heater controller puppy (XL). No NVD CPE assumed, as for the other ST device packs; not checked.
+    patches: []  # not compared with upstream (2026-12-21)
+
   lib/Drivers/lis2dh12-pid:
     name: lis2dh12-pid
     version: 1.1.0
@@ -280,18 +293,32 @@ components:
       # 3 files differ only in comment character encoding (Latin-1 -> ASCII/UTF-8):
       # stm32g0xx_hal_timebase_rtc_{alarm,wakeup}_template.c, stm32g0xx_hal_wwdg.c
 
+  lib/Drivers/stm32g4xx_hal_driver:
+    name: stm32g4xx_hal_driver
+    version: 1.2.2
+    repository: https://github.com/STMicroelectronics/stm32g4xx_hal_driver
+    upstream_commit: 19bed7c9f84aa74aba98c6d1ea54bed39bd8e61a  # tag v1.2.2
+    subrepo_commit: 19bed7c9f84aa74aba98c6d1ea54bed39bd8e61a
+    cpe: null
+    purl: pkg:github/stmicroelectronics/stm32g4xx_hal_driver@v1.2.2
+    supplier: "Organization: STMicroelectronics"
+    license: BSD-3-Clause
+    note: New in v9.2.0 (145b213bb), for the chamber heater controller puppy (XL). No NVD CPE assumed, as for the other ST HAL drivers; not checked.
+    patches: []  # not compared with upstream (2026-12-21)
+
   lib/Drivers/stm32h5xx_hal_driver:
     name: stm32h5xx_hal_driver
-    version: 1.3.0
+    version: 1.5.0
     repository: https://github.com/STMicroelectronics/stm32h5xx_hal_driver
-    upstream_commit: 0de1dbf8ad03e6e466ed55d1c174656561e3240d  # tag v1.3.0
-    subrepo_commit: 0de1dbf8ad03e6e466ed55d1c174656561e3240d
+    upstream_commit: fd6209e798a1923b65d055efe3048a8d3459d069  # main, 2025-07-04 (HAL 1.5.0); v9.2.0 8d06b5cfa
+    subrepo_commit: fd6209e798a1923b65d055efe3048a8d3459d069
     cpe: null
-    purl: pkg:github/stmicroelectronics/stm32h5xx_hal_driver@v1.3.0
+    purl: pkg:github/stmicroelectronics/stm32h5xx_hal_driver@fd6209e798a1923b65d055efe3048a8d3459d069
     supplier: "Organization: STMicroelectronics"
     license: BSD-3-Clause
     note: No NVD CPE (checked 2026-11-03). NVD has no st:stm32cubeh5 product.
-    patches: []  # identical to upstream
+    patches:
+      - v9.2.0 copies it from the Prusa fork at 5b8e1a0d77 (8d06b5cfa), then adapts it (8d3308d6e). Not compared with upstream (2026-12-21).
 
   lib/Marlin:
     name: marlin
@@ -339,13 +366,13 @@ components:
 
   lib/Prusa-Error-Codes:
     name: prusa-error-codes
-    version: 0.0.0-20261109-80f972c
+    version: 0.0.0-20261124-e9c8523
     repository: https://github.com/prusa3d/Prusa-Error-Codes
-    upstream_commit: 80f972cf2a71ed765a5fc7bd820ee958c4fd672d
-    subrepo_commit: 80f972cf2a71ed765a5fc7bd820ee958c4fd672d
+    upstream_commit: e9c852300765e35af2b52439fa4887ba0ac56894
+    subrepo_commit: e9c852300765e35af2b52439fa4887ba0ac56894
     first_party: true
     cpe: null
-    purl: pkg:github/prusa3d/prusa-error-codes@80f972cf2a71ed765a5fc7bd820ee958c4fd672d
+    purl: pkg:github/prusa3d/prusa-error-codes@e9c852300765e35af2b52439fa4887ba0ac56894
     supplier: "Organization: Prusa Research a.s."
     license: GPL-3.0-or-later
     note: >-
@@ -353,6 +380,7 @@ components:
       setup.py SPDX header (GPL-3.0-or-later). No NVD CPE (checked 2026-11-03).
     patches:
       - yaml/buddy-error-codes.yaml, prusaerrors/buddy/errors.yaml: other text of the accelerometer error (checked 2026-11-26)
+      - yaml/buddy-error-codes.yaml: the fork code XX899 LOADCELL_OVERLOAD (approved false)
 
   lib/Prusa-Firmware-MMU:
     name: prusa-firmware-mmu
@@ -1286,15 +1314,15 @@ components:
   bootstrap:firmware-coreonel_ac_controller:
     bootstrap:
       dependency: firmware-coreonel_ac_controller
-      version: 0.0.8
+      version: 0.0.9
     name: prusa-coreonel-ac-controller
-    version: 0.0.8
-    url: https://prusa-buddy-firmware-dependencies.s3.eu-central-1.amazonaws.com/firmware-coreonel_ac_controller-0.0.8-ECD94653-E201-4B7C-A9D4-1439BF25D7E5.zip
+    version: 0.0.9
+    url: https://prusa-buddy-firmware-dependencies.s3.eu-central-1.amazonaws.com/firmware-coreonel_ac_controller-0.0.9-3806BB76-94BA-4ADE-8528-F946BAA11ED4.zip
     upstream_commit: null
-    upstream_sha256: f6ccda960a8b6e584301faccd41392c2d2af8454247183c1611271e5d3dcf408
-    shipped_sha256: d2656304645504f035cc6d97953c6a8fea20f2707294c802350b17172f15c13f
+    upstream_sha256: 08a923de3bd3a2cb1df545b091c46d5306bf6b8740e43ef22c6fadc010130243
+    shipped_sha256: 57b136a9dfd433c583f16b0ea735e887a86f66b8d6970b3f30c942754d7e92ef
     cpe: null
-    purl: pkg:generic/prusa-coreonel-ac-controller@0.0.8
+    purl: pkg:generic/prusa-coreonel-ac-controller@0.0.9
     supplier: 'Organization: Prusa Research a.s.'
     license: NOASSERTION
     first_party: true
@@ -1305,15 +1333,15 @@ components:
   bootstrap:firmware-coreonel_indx_ac_controller:
     bootstrap:
       dependency: firmware-coreonel_indx_ac_controller
-      version: 0.0.8
+      version: 0.0.9
     name: prusa-coreonel-ac-controller
-    version: 0.0.8
-    url: https://prusa-buddy-firmware-dependencies.s3.eu-central-1.amazonaws.com/firmware-coreonel_ac_controller-0.0.8-ECD94653-E201-4B7C-A9D4-1439BF25D7E5.zip
+    version: 0.0.9
+    url: https://prusa-buddy-firmware-dependencies.s3.eu-central-1.amazonaws.com/firmware-coreonel_ac_controller-0.0.9-3806BB76-94BA-4ADE-8528-F946BAA11ED4.zip
     upstream_commit: null
-    upstream_sha256: f6ccda960a8b6e584301faccd41392c2d2af8454247183c1611271e5d3dcf408
-    shipped_sha256: d2656304645504f035cc6d97953c6a8fea20f2707294c802350b17172f15c13f
+    upstream_sha256: 08a923de3bd3a2cb1df545b091c46d5306bf6b8740e43ef22c6fadc010130243
+    shipped_sha256: 57b136a9dfd433c583f16b0ea735e887a86f66b8d6970b3f30c942754d7e92ef
     cpe: null
-    purl: pkg:generic/prusa-coreonel-ac-controller@0.0.8
+    purl: pkg:generic/prusa-coreonel-ac-controller@0.0.9
     supplier: 'Organization: Prusa Research a.s.'
     license: NOASSERTION
     first_party: true
@@ -1394,26 +1422,26 @@ components:
   bootstrap:esp8266-rtos-sdk:
     bootstrap:
       dependency: esp8266-rtos-sdk
-      version: a192988b7906680440213eefc730d99dec0ce237
+      version: 816bf9bc249f3e3ddae07396490656fce82e25b0
     name: esp8266-rtos-sdk
-    version: 3.4-63-ga192988b
+    version: 3.4-92-g816bf9bc
     repository: https://github.com/espressif/ESP8266_RTOS_SDK
-    upstream_commit: a192988b7906680440213eefc730d99dec0ce237
+    upstream_commit: 816bf9bc249f3e3ddae07396490656fce82e25b0
     cpe: cpe:2.3:a:espressif:esp8266_rtos_sdk:3.4:*:*:*:*:*:*:*
-    purl: pkg:github/espressif/esp8266_rtos_sdk@a192988b7906680440213eefc730d99dec0ce237
+    purl: pkg:github/espressif/esp8266_rtos_sdk@816bf9bc249f3e3ddae07396490656fce82e25b0
     supplier: 'Organization: Espressif Systems'
     license: Apache-2.0
     images:
     - esp8266-wifi
     note: 'SDK for the ESP8266 Wi-Fi module firmware (lib/esp-nic, shipped as /esp/uart_wifi.bin, which
-      reports v3.4-63-ga192988b-dirty). Linked, per image strings: wpa_supplicant (incl. SAE and AP code),
+      reports v3.4-63-ga192988b-dirty up to v9.1; v9.2.0 moves to 816bf9bc, with the FragAttacks fix d244bcd33). Linked, per image strings: wpa_supplicant (incl. SAE and AP code),
       mbedtls (bignum/ECC for the supplicant), FreeRTOS V10.0.1, nvs_flash, esp_event, vfs, pthread, spi_flash,
       and Espressif''s closed Wi-Fi/PHY libraries. No lwIP strings found. The CPE version is the release
-      line; the commit is 63 past v3.4.'
+      line; the commit is 92 past v3.4.'
   bootstrap:esp8266-rtos-sdk/components/mbedtls/mbedtls:
     bootstrap:
       dependency: esp8266-rtos-sdk
-      version: a192988b7906680440213eefc730d99dec0ce237
+      version: 816bf9bc249f3e3ddae07396490656fce82e25b0
       submodule: components/mbedtls/mbedtls
     name: mbedtls-espressif-fork
     version: 2.16.5
@@ -1432,7 +1460,7 @@ components:
   bootstrap:esp8266-rtos-sdk/components/lwip/lwip:
     bootstrap:
       dependency: esp8266-rtos-sdk
-      version: a192988b7906680440213eefc730d99dec0ce237
+      version: 816bf9bc249f3e3ddae07396490656fce82e25b0
       submodule: components/lwip/lwip
     name: esp-lwip
     version: 2.1.3-dev
@@ -1450,13 +1478,13 @@ components:
   bootstrap:esp8266-rtos-sdk/components/wpa_supplicant:
     bootstrap:
       dependency: esp8266-rtos-sdk
-      version: a192988b7906680440213eefc730d99dec0ce237
+      version: 816bf9bc249f3e3ddae07396490656fce82e25b0
     name: wpa_supplicant-espressif
     version: null
     repository: https://github.com/espressif/ESP8266_RTOS_SDK
-    upstream_commit: a192988b7906680440213eefc730d99dec0ce237
+    upstream_commit: 816bf9bc249f3e3ddae07396490656fce82e25b0
     cpe: null
-    purl: pkg:generic/wpa_supplicant-espressif@a192988b7906680440213eefc730d99dec0ce237
+    purl: pkg:generic/wpa_supplicant-espressif@816bf9bc249f3e3ddae07396490656fce82e25b0
     supplier: 'Organization: Espressif Systems'
     license: BSD-3-Clause
     images:
@@ -1468,11 +1496,11 @@ components:
   bootstrap:esp8266-rtos-sdk/components/freertos:
     bootstrap:
       dependency: esp8266-rtos-sdk
-      version: a192988b7906680440213eefc730d99dec0ce237
+      version: 816bf9bc249f3e3ddae07396490656fce82e25b0
     name: freertos-kernel-espressif
     version: 10.0.1
     repository: https://github.com/espressif/ESP8266_RTOS_SDK
-    upstream_commit: a192988b7906680440213eefc730d99dec0ce237
+    upstream_commit: 816bf9bc249f3e3ddae07396490656fce82e25b0
     cpe: cpe:2.3:o:amazon:freertos:10.0.1:*:*:*:*:*:*:*
     purl: pkg:generic/freertos-kernel-espressif@10.0.1
     supplier: 'Organization: Espressif Systems'

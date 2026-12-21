@@ -15,3 +15,7 @@ ERR_ELECTRO_I2C_RX_UNDEFINED  # as above
 ERR_SYSTEM_LED_ANIMATION_BAD_SPACE_MANAGEMENT  # no raise site found, not safety
 ERR_SYSTEM_BBF_ALLOCATION_FAILED  # no raise site found, not safety
 ERR_SYSTEM_BBF_INIT_FAILED  # no raise site found, not safety
+
+# Added by Prusa-Error-Codes for v9.2.0 (iX, approved: false). v9.2.0 has no raise site.
+ERR_CONNECT_OPENPRINTTAG_READ_FAILED  # iX only, not approved yet upstream
+ERR_CONNECT_OPENPRINTTAG_FILAMENT_INCOMPATIBLE  # iX only, not approved yet upstream

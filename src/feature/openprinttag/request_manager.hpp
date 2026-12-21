@@ -1,7 +1,7 @@
 /// @file
 #pragma once
 
-#include <puppies/PuppyModbus.hpp>
+#include <puppies/communication_status.hpp>
 #include <anfc/modbus.hpp>
 #include <anfc/types.hpp>
 #include <array>
@@ -63,6 +63,12 @@ public:
 
     std::optional<TagDeviceInfo> get_tag_device_info_nolock(ManagerNoLockBadge, ToolTag tool_tag) const;
 
+    /// A request without an answer in this time fails
+    static constexpr int32_t request_timeout_ms = 5000;
+
+    /// Period of the event polling while no request is active
+    static constexpr uint32_t event_poll_interval_ms = 100;
+
 private:
     /// Mutex guarding all the member variables of this Manager.
     /// Every public method of the Manager is required to obtain the lock or pass the ManagerNoLockBadge.
@@ -108,7 +114,7 @@ private:
         /// However, the function can lock internally if it needs it
         [[nodiscard]] puppies::CommunicationStatus poll_events_unlocked(anfc::modbus::Client &);
 
-        [[nodiscard]] puppies::CommunicationStatus step(anfc::modbus::Client &);
+        [[nodiscard]] puppies::CommunicationStatus step(anfc::modbus::Client &, VirtualToolIndex tool);
 
         /// @returns event id to accept
         [[nodiscard]] std::optional<uint16_t> handle_event(const anfc::modbus::Event &);
@@ -129,7 +135,7 @@ private:
     uint16_t request_id = 0;
 
     /// Rate-limits event polling
-    RateLimiter<uint32_t> event_poll_limiter_ms { 100 };
+    RateLimiter<uint32_t> event_poll_limiter_ms { event_poll_interval_ms };
 
     /// This structure is used to keep additional info for requests which
     /// transitioned from pending state. We are keeping the info separate

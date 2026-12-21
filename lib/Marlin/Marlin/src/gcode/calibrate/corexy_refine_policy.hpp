@@ -3,6 +3,7 @@
 #include <utils/tristate.hpp>
 
 #include <cstdint>
+#include <span>
 
 /// Policy of the precise CoreXY refinement during G28: retries, the instability history, the calibration and the prompts.
 /// The policy has no side effects of its own: it does all moves, storage and prompts through RefineHooks.
@@ -12,7 +13,7 @@ enum class Result : uint8_t {
     success,
     hard_fail, ///< Failed hard, cannot recover
     refine_fail, ///< Failed to refine, but could potentially continue unrefined
-    calibrate_from_menu, ///< Needs calibration but cannot do it en-situ. The user needs to abort/ignore and do it from the calibrations menu.
+    calibrate_from_menu, ///< Needs calibration, but the flags do not allow it without asking the user
 };
 
 /// Answer to the "homing calibration needed" prompt
@@ -27,7 +28,10 @@ enum class CalibrationAnswer : uint8_t {
 /// Warning that G28 shows when the refinement fails
 enum class FailureWarning : uint8_t {
     refinement_failed,
+    /// Needs calibration during a print: the user can only abort or ignore, and calibrate from the menu later
     calibrate_from_menu,
+    /// Needs calibration outside a print: the user can also calibrate now
+    calibrate_in_place,
 };
 
 /// Answer to a FailureWarning
@@ -35,6 +39,8 @@ enum class FailureAnswer : uint8_t {
     retry,
     abort,
     ignore,
+    /// Only for FailureWarning::calibrate_in_place
+    calibrate,
 };
 
 struct Config {
@@ -72,6 +78,9 @@ public:
     /// \returns whether a quick stop is in progress
     virtual bool draining() = 0;
 
+    /// \returns whether a print runs. Calibrating during a print would shift the home against the printed layers.
+    virtual bool printing() = 0;
+
     /// Moves to the start position of the refinement
     virtual void move_to_start() = 0;
 
@@ -88,9 +97,12 @@ public:
     /// \returns false on a hard failure
     virtual bool rehome() = 0;
 
-    /// Measures the motor sensitivity
+    /// The measurement currents (mA) of the sensitivity calibration, lowest first (corexy_measure_currents())
+    virtual std::span<const uint16_t> measure_currents() = 0;
+
+    /// Measures the motor sensitivity at the measurement current (mA)
     /// \returns false on a hard failure
-    virtual bool calibrate_sensitivity() = 0;
+    virtual bool calibrate_sensitivity(uint16_t current) = 0;
 
     virtual void clear_calibration() = 0;
 

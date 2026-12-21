@@ -34,3 +34,14 @@ int _fstat(int, struct stat *) {
 int _isatty(int) {
     hal_panic();
 }
+
+// The firmware never returns from main(), so no exit handler ever runs. Without these
+// stubs, the newlib of GCC 16 (crt0 and the destructor of each function-local static)
+// links its exit handler tables: approximately 420 B of RAM, which this MCU does not have.
+int atexit(void (*)(void)) {
+    return 0;
+}
+
+int __cxa_atexit(void (*)(void *), void *, void *) {
+    return 0;
+}

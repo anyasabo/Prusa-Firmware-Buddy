@@ -1,5 +1,7 @@
 add_subdirectory(ac_controller)
 add_subdirectory(anfc)
+add_subdirectory(htcontroller)
 add_subdirectory(modbus)
+add_subdirectory(puppy_rs485)
 add_subdirectory(tool_offset_sensor)
 add_subdirectory(xbuddy_extension)

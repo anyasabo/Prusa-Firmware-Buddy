@@ -1,5 +1,6 @@
 #include "puppies/PuppyBootstrap.hpp"
 #include "puppies/BootloaderProtocol.hpp"
+#include <puppies/PuppyBus.hpp>
 #include <bsod.h>
 #include <sys/stat.h>
 #include <logging/log.hpp>
@@ -30,6 +31,11 @@
     #include <puppies/xl_can.hpp>
 #endif
 
+#include <option/has_htcontroller.h>
+#if HAS_HTCONTROLLER()
+    #include <puppies/htcontroller.hpp>
+#endif
+
 LOG_COMPONENT_REF(Puppies);
 
 namespace buddy::puppies {
@@ -58,6 +64,12 @@ static BootstrapStage flashing_stage(PuppyType puppy_type) {
 #else
         break;
 #endif
+    case HTCONTROLLER:
+#if HAS_HTCONTROLLER()
+        return BootstrapStage::flashing_htcontroller;
+#else
+        break;
+#endif
     }
     bsod_unreachable();
 }
@@ -79,6 +91,12 @@ static BootstrapStage check_fingerprint_stage(PuppyType puppy_type) {
     case INDX_HEAD:
 #if HAS_INDX_HEAD()
         return BootstrapStage::verifying_indx_head;
+#else
+        break;
+#endif
+    case HTCONTROLLER:
+#if HAS_HTCONTROLLER()
+        return BootstrapStage::verifying_htcontroller;
 #else
         break;
 #endif
@@ -385,7 +403,10 @@ inline void write_dock_reset_pin(Dock dock, buddy::hw::Pin::State state) {
     case Dock::DWARF_5:
         dwarf5Reset.write(state);
         break;
-    case Dock::DWARF_6:
+#endif
+#if HAS_HTCONTROLLER()
+    case Dock::HTCONTROLLER:
+        // Wired to the sixth dwarf dock
         dwarf6Reset.write(state);
         break;
 #endif
@@ -499,6 +520,11 @@ PuppyBootstrap::DiscoverResult PuppyBootstrap::discover_once(PuppyType type, Boo
 #if HAS_INDX_HEAD()
         if (type == INDX_HEAD) {
             indx.set_otp(*reinterpret_cast<const OTP_v5 *>(otp));
+        }
+#endif
+#if HAS_HTCONTROLLER()
+        if (type == HTCONTROLLER) {
+            htcontroller.set_otp(*reinterpret_cast<const OTP_v5 *>(otp));
         }
 #endif
         // The XL-CAN bridge is brought up out-of-band by xl_can_bootstrap(),
@@ -682,6 +708,68 @@ void PuppyBootstrap::start_fingerprint_computation(BootloaderProtocol::Address a
     flasher.compute_fingerprint(salt);
 }
 
+// Each step takes the bus lock: these run from the puppy loop next to the Modbus traffic of other tasks.
+PuppyBootstrap::DiscoverResult PuppyBootstrap::probe_bootloader(Dock dock) {
+    auto lock = PuppyBus::LockGuard();
+    return discover_once(to_puppy_type(dock), get_boot_address_for_dock(dock));
+}
+
+std::optional<uint32_t> PuppyBootstrap::start_fingerprint(Dock dock) {
+    const uint32_t salt = rand_u();
+    auto lock = PuppyBus::LockGuard();
+    flasher.set_address(get_boot_address_for_dock(dock));
+    if (flasher.compute_fingerprint(salt) != BootloaderProtocol::COMMAND_OK) {
+        return std::nullopt;
+    }
+    return salt;
+}
+
+PuppyBootstrap::AppStart PuppyBootstrap::start_app_if_intact(Dock dock, uint32_t salt) {
+#if PUPPY_FLASH_FW()
+    // Computed per attempt, before the bus lock, because it needs no bus. It costs one SHA over the firmware file.
+    fingerprint_t expected {};
+    {
+        unique_file_ptr fw_file = get_firmware(to_puppy_type(dock));
+        if (!fw_file) {
+            return AppStart::no_firmware_file;
+        }
+        // A read failure is not worth a bsod mid-print over an optional puppy
+        if (!buddy::compute_file_digest(fileno(fw_file.get()), salt, Digest { reinterpret_cast<std::byte *>(expected.data()), expected.size() })) {
+            return AppStart::no_firmware_file;
+        }
+    }
+#endif
+    auto lock = PuppyBus::LockGuard();
+    flasher.set_address(get_boot_address_for_dock(dock));
+    fingerprint_t fingerprint {};
+    switch (flasher.get_fingerprint(fingerprint)) {
+    case BootloaderProtocol::COMMAND_OK:
+        break;
+    case BootloaderProtocol::COMMAND_FAILED:
+        return AppStart::no_fingerprint;
+    default:
+        return AppStart::no_answer;
+    }
+#if PUPPY_FLASH_FW()
+    if (fingerprint != expected) {
+        return AppStart::fingerprint_mismatch;
+    }
+#endif
+    switch (flasher.run_app(salt, fingerprint)) {
+    case BootloaderProtocol::COMMAND_OK:
+        return AppStart::started;
+    case BootloaderProtocol::WRITE_ERROR:
+    case BootloaderProtocol::NO_RESPONSE:
+    case BootloaderProtocol::INCOMPLETE_RESPONSE:
+    case BootloaderProtocol::BAD_RESPONSE:
+    case BootloaderProtocol::READ_DATA_ERROR:
+    case BootloaderProtocol::INVALID_CRC:
+        return AppStart::no_answer;
+    default:
+        return AppStart::refused;
+    }
+}
+
 #if HAS_PUPPY_MODULARBED()
 PuppyBootstrap::MbResetCheck PuppyBootstrap::check_mb_reset_controllable() {
     // Reset all puppies, then assign+evict+discover only MODULAR_BED to bring
@@ -741,5 +829,6 @@ constexpr bool is_equal_address(Dock dock, modbus::ServerAddress server_address)
 
 static_assert(is_equal_address(Dock::XBUDDY_EXTENSION, modbus::ServerAddress::xbuddy_extension));
 static_assert(is_equal_address(Dock::XL_CAN, modbus::ServerAddress::xl_can));
+static_assert(is_equal_address(Dock::HTCONTROLLER, modbus::ServerAddress::htcontroller));
 
 } // namespace buddy::puppies

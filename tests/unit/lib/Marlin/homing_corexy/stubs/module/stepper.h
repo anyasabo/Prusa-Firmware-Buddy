@@ -20,6 +20,8 @@ struct FakeTMC {
     float hold_multiplier() const { return hold; }
     int8_t sgt() const { return sg; }
     void sgt(int8_t s) { sg = s; }
+    uint32_t max_period = 0;
+    void stall_max_period(uint32_t p) { max_period = p; }
 };
 extern FakeTMC stepperX, stepperY, stepperZ;
 FakeTMC &stepper_axis(AxisEnum axis);

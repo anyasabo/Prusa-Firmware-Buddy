@@ -1,16 +1,17 @@
 
-#include "critical_section.hpp"
 #include "timing.hpp"
 #include "hal.hpp"
 #include "hal_crc.hpp"
-#include "watchdog.hpp"
 #include "spi_task.hpp"
 #include "app.hpp"
+#include "print_fan.hpp"
 #include "hotend_temp_compensation.hpp"
 
 #include <indx_head/modbus.hpp>
 #include <modbus/modbus.hpp>
 #include <fifo_coder/fifo_encoder.hpp>
+#include <puppy_shared/critical_section.hpp>
+#include <puppy_shared/watchdog.hpp>
 
 #include <array>
 #include <cstring>
@@ -68,12 +69,11 @@ namespace {
         state.status_regs.system_24V_mV = hal::adc::get_input_voltage_mV();
 
         // Print fan status
-        const uint8_t print_pwm = app::get_printfan_pwm();
-        const uint16_t print_rpm = hal::tim::get_printfan_rpm_counter();
-        state.status_regs.print_fan_pwm = print_pwm;
-        state.status_regs.print_fan_state = (print_pwm > 0) ? 3 : 0; // 3=running, 0=idle
-        state.status_regs.print_fan_rpm = print_rpm;
-        state.status_regs.print_fan_is_rpm_ok = app::is_printfan_rpm_ok();
+        const CFanCtlCommon &printfan = print_fan::instance();
+        state.status_regs.print_fan_pwm = printfan.get_pwm();
+        state.status_regs.print_fan_state = static_cast<int16_t>(printfan.get_state());
+        state.status_regs.print_fan_rpm = printfan.get_actual_rpm();
+        state.status_regs.print_fan_is_rpm_ok = printfan.get_rpm_is_ok();
 
         // Heatbreak fan status - PID controlled
         const uint8_t heatbreak_pwm = app::get_heatbreak_fan_pwm();

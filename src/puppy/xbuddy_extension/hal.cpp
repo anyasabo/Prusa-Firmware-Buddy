@@ -434,10 +434,11 @@ ISR_HANDLER(UsageFault_Handler)
 ISR_HANDLER(DebugMon_Handler)
 #undef ISR_HANDLER
 
-// SVC_Handler + PendSV_Handler + SysTick_Handler are defined by FreeRTOS
-// Note that this means HAL_Delay() doesn't work because nobody is calling
-// HAL_IncTick() but that is OK since we should not be using HAL functions
-// which perform busy-waiting anyway.
+// SVC_Handler + PendSV_Handler + SysTick_Handler are defined by FreeRTOS.
+// We use the tick hook to keep HAL_GetTick() in sync (needed by TinyUSB etc.).
+extern "C" void vApplicationTickHook(void) {
+    HAL_IncTick();
+}
 
 // HAL_Init() and HAL_RCC_ClockConfig() start SysTick with its interrupt. Its handler is the
 // FreeRTOS tick, which must not run before the scheduler starts: the task lists do not exist yet,

@@ -19,13 +19,15 @@
 #define PSA_WANT_KEY_TYPE_AES 1
 
 #if BOARD_IS_MASTER_BOARD()
-    // TLS 1.2 with TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256 on P-256.
+    // TLS 1.2 with TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256 on P-256 (upstream b42b98233,
+    // v9.2.0: software AES-GCM was the largest CPU cost of the Connect transfers).
     #define PSA_WANT_ALG_ECDH                       1
     #define PSA_WANT_ALG_ECDSA                      1
-    #define PSA_WANT_ALG_GCM                        1
+    #define PSA_WANT_ALG_CHACHA20_POLY1305          1
     #define PSA_WANT_ALG_HMAC                       1
     #define PSA_WANT_ALG_TLS12_PRF                  1
     #define PSA_WANT_ECC_SECP_R1_256                1
+    #define PSA_WANT_KEY_TYPE_CHACHA20              1
     #define PSA_WANT_KEY_TYPE_DERIVE                1
     #define PSA_WANT_KEY_TYPE_HMAC                  1
     #define PSA_WANT_KEY_TYPE_ECC_PUBLIC_KEY        1
@@ -41,6 +43,11 @@
 
     // Symmetric encryption of Connect transfers (iX).
     #define PSA_WANT_ALG_CTR 1
+
+    // Fast P-256 field reduction instead of the generic bignum division. Upstream f79f3e4cf (v9.2.0):
+    // less than 1 KB of flash, no RAM, a TLS handshake approximately 5 times faster (11 s to 2.4 s
+    // on the MK4).
+    #define MBEDTLS_ECP_NIST_OPTIM
 #endif
 
 #if HAS_E2EE_SUPPORT()

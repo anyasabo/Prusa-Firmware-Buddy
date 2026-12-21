@@ -19,7 +19,7 @@
  *
  *#### Usage
  *
- *    M331 [ <metric> ]
+ *    M331 <metric>
  *
  *#### Parameters
  *
@@ -33,6 +33,11 @@ void PrusaGcodeSuite::M331() {
     }
     if (!parser.string_arg) { // the parser gives nullptr when there is no argument
         SERIAL_ERROR_MSG("Missing metric name");
+        return;
+    }
+
+    if (!parser.string_arg) {
+        SERIAL_ERROR_MSG("M331: missing metric name");
         return;
     }
 
@@ -54,7 +59,7 @@ void PrusaGcodeSuite::M331() {
  *
  *#### Usage
  *
- *    M [ <metric> ]
+ *    M332 <metric>
  *
  *#### Parameters
  *
@@ -67,6 +72,11 @@ void PrusaGcodeSuite::M332() {
     }
     if (!parser.string_arg) { // the parser gives nullptr when there is no argument
         SERIAL_ERROR_MSG("Missing metric name");
+        return;
+    }
+
+    if (!parser.string_arg) {
+        SERIAL_ERROR_MSG("M332: missing metric name");
         return;
     }
 
@@ -131,8 +141,12 @@ void PrusaGcodeSuite::M334() {
 
     // If metrics_host_size changes, we gotta change the scan format
     static_assert(config_store_ns::metrics_host_size == 20);
-    // An empty M334 (string_arg is nullptr) disables metrics, as documented above.
-    const auto scanned_fields = parser.string_arg ? sscanf(parser.string_arg, "%20s %i %i", host.data(), &metrics_port, &syslog_port) : 0;
+    // Parameters without a host can't be a configuration; a bare M334 disables metrics as documented
+    if (!parser.string_arg && parser.seen_any()) {
+        SERIAL_ERROR_MSG("M334: missing host");
+        return;
+    }
+    const auto scanned_fields = sscanf(parser.string_arg ? parser.string_arg : "", "%20s %i %i", host.data(), &metrics_port, &syslog_port);
     const bool enable_metrics = (scanned_fields > 0);
 
     // Check if the gcode is trying to change the metrics configuration

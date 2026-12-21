@@ -2,6 +2,7 @@
 #include "img_resources.hpp"
 #include "marlin_client.hpp"
 #include <common/marlin_vars.hpp>
+#include <common/otp.hpp>
 #include "marlin_server.hpp"
 #include "gui.hpp"
 #include "time_helper.hpp"
@@ -39,13 +40,18 @@
 #include <option/has_side_leds.h>
 #include <option/has_coldpull.h>
 #include <option/has_auto_retract.h>
+#include <option/has_wastebin_counter.h>
 #include <option/has_wastebin_fill_tracking.h>
 #include <gcode/inject_queue_actions.hpp>
 #if HAS_WASTEBIN_FILL_TRACKING()
     #include <feature/wastebin_watcher/wastebin_watcher.hpp>
+#elif HAS_WASTEBIN_COUNTER()
+    #include <odometer.hpp>
 #endif
 #include <raii/auto_restore.hpp>
+#include <cinttypes>
 #include <time.h>
+#include <unistd.h>
 #include <footer_items_heaters.hpp>
 #include <footer_line.hpp>
 #include <freertos/critical_section.hpp>
@@ -72,7 +78,12 @@
 #endif
 
 #if HAS_LEDS()
+    #include <leds/led_manager.hpp>
     #include <leds/status_leds_handler.hpp>
+#endif
+
+#if HAS_LIGHT_DIMMING()
+    #include <feature/light_dimming/light_dimmer.hpp>
 #endif
 
 #if HAS_SIDE_LEDS()
@@ -268,14 +279,29 @@ void MI_NOZZLE_CLEANER_CAPACITY::OnChange(size_t /*old_index*/) {
 }
 
 MI_NOZZLE_CLEANER_FILL::MI_NOZZLE_CLEANER_FILL()
-    : MenuItemAutoUpdatingLabel(
-        _(label),
-        [](const std::span<char> &buffer) {
-            snprintf(buffer.data(), buffer.size(), "%u / %u",
-                static_cast<unsigned>(WastebinWatcher::instance().fill_level()),
-                static_cast<unsigned>(WastebinWatcher::instance().capacity()));
-        },
-        [](auto) { return WastebinWatcher::instance().fill_level(); }) {}
+    : MenuItemAutoUpdatingLabel(_(label), "%" PRIu32 "%%", [](auto) { return WastebinWatcher::instance().fill_percent(); }) {}
+
+MI_NOZZLE_CLEANER_PELLETS::MI_NOZZLE_CLEANER_PELLETS()
+    : MenuItemAutoUpdatingLabel(string_view_utf8::MakeCPUFLASH("Pellets"), "%.1f", [](auto) { return WastebinWatcher::instance().fill_level(); }) {
+    showDevOnly();
+}
+
+#elif HAS_WASTEBIN_COUNTER()
+MI_NOZZLE_CLEANER_PURGES::MI_NOZZLE_CLEANER_PURGES()
+    : MenuItemAutoUpdatingLabel(_(label), "%" PRIu32, [](auto) { return static_cast<uint32_t>(Odometer_s::instance().get_wastebin_droppings()); }) {}
+
+MI_NOZZLE_CLEANER_RESET_PURGES::MI_NOZZLE_CLEANER_RESET_PURGES()
+    : IWindowMenuItem(_(label), nullptr, is_enabled_t::yes, is_hidden_t::no) {}
+
+void MI_NOZZLE_CLEANER_RESET_PURGES::click(IWindowMenu & /*window_menu*/) {
+    if (MsgBoxQuestion(_("Reset the purge counter? Do this after emptying the nozzle cleaner."), Responses_YesNo) == Response::Yes) {
+        marlin_client::inject(GCodeLiteral("M1986 R"));
+    }
+}
+
+void MI_NOZZLE_CLEANER_RESET_PURGES::Loop() {
+    loop_gcode_inject_menu_item(*this, { .update_enabled = true, .update_icon = true });
+}
 
 #endif
 
@@ -866,6 +892,24 @@ void MI_LOAD_SETTINGS::click(IWindowMenu & /*window_menu*/) {
 
 #if HAS_LEDS()
 /**********************************************************************************************/
+// MI_LCD_BRIGHTNESS
+
+// Keep the display readable, so that it can be turned back up
+static constexpr NumericInputConfig lcd_brightness_config {
+    .min_value = 10,
+    .max_value = 100,
+    .unit = Unit::percent,
+};
+
+MI_LCD_BRIGHTNESS::MI_LCD_BRIGHTNESS()
+    : WiSpin(leds::LEDManager::instance().get_lcd_brightness(), lcd_brightness_config, _(label)) {
+}
+
+void MI_LCD_BRIGHTNESS::OnClick() {
+    leds::LEDManager::instance().set_lcd_brightness(static_cast<uint8_t>(value()));
+}
+
+/**********************************************************************************************/
 // MI_LEDS_ENABLE
 MI_LEDS_ENABLE::MI_LEDS_ENABLE()
     : WI_ICON_SWITCH_OFF_ON_t(leds::StatusLedsHandler::instance().get_active(), _(label), nullptr, is_enabled_t::yes, is_hidden_t::no) {
@@ -894,40 +938,53 @@ void MI_SIDE_LEDS_MAX_BRIGTHNESS::OnClick() {
 }
 #endif
 
-#if HAS_SIDE_LEDS()
+#if HAS_LIGHT_DIMMING()
 /**********************************************************************************************/
-// MI_SIDE_LEDS_DIMMED_BRIGTHNESS
+// MI_LIGHTS_DIMMED_BRIGHTNESS
 
-MI_SIDE_LEDS_DIMMED_BRIGTHNESS::MI_SIDE_LEDS_DIMMED_BRIGTHNESS()
+MI_LIGHTS_DIMMED_BRIGHTNESS::MI_LIGHTS_DIMMED_BRIGHTNESS()
     : WiSpin(
-        static_cast<float>(leds::SideStripHandler::instance().get_dimmed_brightness()) * 100 / 255,
+        static_cast<float>(buddy::LightDimmer::instance().get_dimmed_brightness()) * 100 / 255,
         numeric_input_config::percent_with_off,
         _(label)) {
 }
 
-void MI_SIDE_LEDS_DIMMED_BRIGTHNESS::OnClick() {
-    leds::SideStripHandler::instance().set_dimmed_brightness(static_cast<uint8_t>(value()) * 255 / 100);
+void MI_LIGHTS_DIMMED_BRIGHTNESS::OnClick() {
+    buddy::LightDimmer::instance().set_dimmed_brightness(static_cast<uint8_t>(value()) * 255 / 100);
 }
 
-void MI_SIDE_LEDS_DIMMED_BRIGTHNESS::Loop() {
-    set_enabled(leds::SideStripHandler::instance().get_dimming_enabled() != leds::DimmingEnabled::never);
+void MI_LIGHTS_DIMMED_BRIGHTNESS::Loop() {
+    set_enabled(buddy::LightDimmer::instance().get_mode() != buddy::DimmingMode::never);
 }
-#endif
 
-#if HAS_SIDE_LEDS()
 /**********************************************************************************************/
-// MI_SIDE_LEDS_DIMMING_ENABLE
-static constexpr EnumArray<leds::DimmingEnabled, const char *, leds::DimmingEnabled::_cnt> dimming_enabled_values {
-    { leds::DimmingEnabled::never, N_("Never") },
-    { leds::DimmingEnabled::always, N_("Always") },
-    { leds::DimmingEnabled::not_printing, N_("On Idle") },
+// MI_LCD_DIMMING_ENABLE
+
+MI_LCD_DIMMING_ENABLE::MI_LCD_DIMMING_ENABLE()
+    : WI_ICON_SWITCH_OFF_ON_t(leds::LEDManager::instance().get_lcd_dimming_enabled(), _(label)) {
+}
+
+void MI_LCD_DIMMING_ENABLE::OnChange([[maybe_unused]] size_t old_index) {
+    leds::LEDManager::instance().set_lcd_dimming_enabled(value());
+}
+
+void MI_LCD_DIMMING_ENABLE::Loop() {
+    set_enabled(buddy::LightDimmer::instance().get_mode() != buddy::DimmingMode::never);
+}
+
+/**********************************************************************************************/
+// MI_LIGHTS_DIMMING_MODE
+static constexpr EnumArray<buddy::DimmingMode, const char *, buddy::DimmingMode::_cnt> dimming_mode_values {
+    { buddy::DimmingMode::never, N_("Never") },
+    { buddy::DimmingMode::always, N_("Always") },
+    { buddy::DimmingMode::not_printing, N_("On Idle") },
 };
 
-MI_SIDE_LEDS_DIMMING_ENABLE::MI_SIDE_LEDS_DIMMING_ENABLE()
-    : MenuItemSwitch(_(label), dimming_enabled_values, std::to_underlying(leds::SideStripHandler::instance().get_dimming_enabled())) {
+MI_LIGHTS_DIMMING_MODE::MI_LIGHTS_DIMMING_MODE()
+    : MenuItemSwitch(_(label), dimming_mode_values, std::to_underlying(buddy::LightDimmer::instance().get_mode())) {
 }
-void MI_SIDE_LEDS_DIMMING_ENABLE::OnChange([[maybe_unused]] size_t old_index) {
-    leds::SideStripHandler::instance().set_dimming_enabled(static_cast<leds::DimmingEnabled>(current_item()));
+void MI_LIGHTS_DIMMING_MODE::OnChange([[maybe_unused]] size_t old_index) {
+    buddy::LightDimmer::instance().set_mode(static_cast<buddy::DimmingMode>(current_item()));
 }
 #endif
 
@@ -1002,6 +1059,38 @@ void MI_DISPLAY_BAUDRATE::OnChange(size_t) {
 #endif
 
 /*****************************************************************************/
+namespace {
+
+constexpr const char *log_location = "/usb/";
+
+/// Appends the name of a new log file: the local time if known, else the first unused number
+void append_log_filename(StringBuilder &filename) {
+    struct tm now;
+    // The local time already includes the timezone offset
+    if (const time_t t = time_tools::get_local_time(); t != time_tools::invalid_time && gmtime_r(&t, &now)) {
+        filename.append_printf("log_%04d%02d%02d_%02d%02d%02d.txt", now.tm_year + 1900, now.tm_mon + 1, now.tm_mday, now.tm_hour, now.tm_min, now.tm_sec);
+        return;
+    }
+
+    // Only NTP sets the time, so a printer without network (e.g. in production) numbers its logs
+    static constexpr unsigned max_log_number = 999;
+    const auto append_numbered = [](StringBuilder &builder, unsigned number) {
+        builder.append_printf("log_%03u.txt", number);
+    };
+    for (unsigned number = 1; number <= max_log_number; number++) {
+        ArrayStringBuilder<filename_defs::hybrid_path_buffer_size> filepath;
+        append_numbered(filepath.append_string(log_location), number);
+        if (filepath.is_ok() && access(filepath.str(), F_OK) != 0) {
+            append_numbered(filename, number);
+            return;
+        }
+    }
+
+    filename.append_string("log.txt");
+}
+
+} // namespace
+
 MI_LOG_TO_TXT::MI_LOG_TO_TXT()
     : WI_ICON_SWITCH_OFF_ON_t(logging::file_log_is_enabled(), _("Save Logs To File")) {}
 
@@ -1012,25 +1101,27 @@ void MI_LOG_TO_TXT::OnChange(size_t) {
         return;
     }
 
-    static constexpr const char *location = "/usb/";
-    static constexpr const char *filename = "log.txt";
+    ArrayStringBuilder<filename_defs::filename_buffer_size> filename;
+    append_log_filename(filename);
 
-    ArrayStringBuilder<filename_defs::path_buffer_size> filepath;
-    filepath.append_string(location);
-    filepath.append_string(filename);
+    ArrayStringBuilder<filename_defs::hybrid_path_buffer_size> filepath;
+    filepath.append_string(log_location).append_string(filename.str());
 
     StringViewUtf8Parameters<filename_defs::filename_buffer_size> fmt_buf;
 
-    if (!logging::file_log_enable(filepath.str())) {
-        MsgBoxError(_("Failed to open file '%s' for writing.").formatted(fmt_buf, filename), Responses_Ok);
+    if (!filename.is_ok() || !filepath.is_ok() || !logging::file_log_enable(filepath.str())) {
+        MsgBoxError(_("Failed to open file '%s' for writing.").formatted(fmt_buf, filename.str()), Responses_Ok);
         set_value(false);
         return;
     }
 
     log_info(Marlin, "Printer: %s", PrinterModelInfo::current().id_str);
+    if (serial_nr_t serial_nr; otp_get_serial_nr(serial_nr) != 0) {
+        log_info(Marlin, "SN: %s", serial_nr.data());
+    }
     log_info(Marlin, "Version: %s", version::project_version_full);
 
-    MsgBoxInfo(_("The printer will now save all logs to file until restart.\n\nLog file: %s").formatted(fmt_buf, filename), Responses_Ok);
+    MsgBoxInfo(_("The printer will now save all logs to file until restart.\n\nLog file: %s").formatted(fmt_buf, filename.str()), Responses_Ok);
     MsgBoxWarning(_("Turn the logging off before disconnecting the USB drive, or you risk damaging the filesystem!"), Responses_Ok);
 }
 

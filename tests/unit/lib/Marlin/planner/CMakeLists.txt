@@ -79,8 +79,10 @@ set(options
     has_emergency_stop=0
     has_filament_tracker=0
     has_indx=0
+    has_indx_head=0
     has_loadcell=1
     has_mmu2=0
+    has_nextruder=1
     has_nozzle_cleaner=0
     has_pause=1
     has_planner=1

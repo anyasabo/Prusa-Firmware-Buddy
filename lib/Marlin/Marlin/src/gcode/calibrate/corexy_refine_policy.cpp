@@ -22,6 +22,26 @@ namespace {
         RefineHooks &hooks;
     };
 
+    /// Calibrates the home origin. Homes again and retries on a failure.
+    /// @warning Must be called *at* home position
+    Result calibrate_origin_with_retries(RefineHooks &hooks, const Config &config) {
+        for (uint8_t retry = 0; retry < config.retries; retry++) {
+            if (hooks.draining()) {
+                return Result::hard_fail;
+            }
+
+            if (hooks.refine(true)) {
+                return Result::success;
+            }
+
+            // Always re-home to ensure we are in the right position
+            if (!hooks.rehome()) {
+                return Result::hard_fail;
+            }
+        }
+        return Result::refine_fail;
+    }
+
     using History = uint16_t;
     static_assert(instability_window <= sizeof(History) * 8);
     constexpr History instability_mask = (1 << instability_window) - 1;
@@ -77,31 +97,33 @@ Result calibrate(RefineHooks &hooks, const Config &config, const Flags &flags) {
 
     RecalibrationStatus status(hooks);
 
+    // Upstream 3098fbb80 (v8.0.3, PD-23900) calibrates the measurement current together with the
+    // sensitivity. This is its port into the policy.
+    Result result = Result::refine_fail;
     if (config.calibrates_sensitivity) {
-        // Try calibrating motor sensitivity before calibration
-        if (!hooks.calibrate_sensitivity()) {
-            return Result::hard_fail;
-        }
+        // The first current whose origin calibration passes wins: a higher one is only tried when the
+        // lower one fails, see corexy_measure_currents()
+        for (const uint16_t current : hooks.measure_currents()) {
+            if (!hooks.calibrate_sensitivity(current)) {
+                return Result::hard_fail;
+            }
 
-        // After calibrating sensitivity, we need to rehome
-        if (!hooks.rehome()) {
-            return Result::hard_fail;
+            // After calibrating sensitivity, we need to rehome
+            if (!hooks.rehome()) {
+                return Result::hard_fail;
+            }
+
+            result = calibrate_origin_with_retries(hooks, config);
+            if (result != Result::refine_fail) {
+                break;
+            }
         }
+    } else {
+        result = calibrate_origin_with_retries(hooks, config);
     }
 
-    for (uint8_t retry = 0; retry < config.retries; retry++) {
-        if (hooks.draining()) {
-            return Result::hard_fail;
-        }
-
-        if (hooks.refine(true)) {
-            return Result::success;
-        }
-
-        // Always re-home to ensure we are in the right position
-        if (!hooks.rehome()) {
-            return Result::hard_fail;
-        }
+    if (result != Result::refine_fail) {
+        return result;
     }
 
     // If recalibration was attempted and failed, clear the old (now known-invalid) calibration data.
@@ -147,7 +169,9 @@ Result refine_once(RefineHooks &hooks, const Config &config, const Flags &flags)
     return calibrate(hooks, config, flags);
 }
 
-bool refine(RefineHooks &hooks, const Config &config, const Flags &flags) {
+bool refine(RefineHooks &hooks, const Config &config, const Flags &requested_flags) {
+    // The user can allow the calibration from the failure prompt
+    Flags flags = requested_flags;
     while (true) {
         const Result result = refine_once(hooks, config, flags);
         switch (result) {
@@ -168,10 +192,21 @@ bool refine(RefineHooks &hooks, const Config &config, const Flags &flags) {
             return false;
         }
 
-        const auto warning = (result == Result::calibrate_from_menu) ? FailureWarning::calibrate_from_menu : FailureWarning::refinement_failed;
+        const FailureWarning warning = [&] {
+            if (result != Result::calibrate_from_menu) {
+                return FailureWarning::refinement_failed;
+            }
+            return hooks.printing() ? FailureWarning::calibrate_from_menu : FailureWarning::calibrate_in_place;
+        }();
         switch (hooks.ask_failure(warning)) {
 
         case FailureAnswer::retry:
+            continue;
+
+        case FailureAnswer::calibrate:
+            flags.can_calibrate = true;
+            // The user asked for it: calibrate also if the automatic calibration is off
+            flags.force_calibrate = true;
             continue;
 
         case FailureAnswer::abort:

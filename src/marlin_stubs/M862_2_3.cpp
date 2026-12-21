@@ -164,7 +164,7 @@ void PrusaGcodeSuite::M862_3() {
         SERIAL_EOL();
     }
 
-    // M862.3 P1 has no string_arg
+    // `P1` sets P without leaving a string argument
     if (parser.boolval('P') && parser.string_arg) {
         const char *arg = parser.string_arg;
         while (*arg == ' ' || *arg == '\"') {

@@ -53,6 +53,7 @@ static constexpr float y_len_min = 310;
 #else
     #error "Fine-tune for the new nozzle option"
 #endif
+static constexpr float z_len_min = DEFAULT_Z_MAX_POS - Z_TRAVEL_SHORTFALL_MAX_MM;
 
 // reads data from eeprom, cannot be constexpr
 const AxisConfig_t selftest::Config_XAxis = {
@@ -88,8 +89,8 @@ static const AxisConfig_t Config_ZAxis = {
     .length = 338,
     .fr_table_fw = Zfr_table.data(),
     .fr_table_bw = Zfr_table.data(),
-    .length_min = 333,
-    .length_max = 338,
+    .length_min = z_len_min,
+    .length_max = z_len_min + 5,
     .axis = Z_AXIS,
     .steps = Zfr_table.size(),
     .movement_dir = 1,

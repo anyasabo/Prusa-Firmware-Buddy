@@ -1,6 +1,6 @@
 {
  "@context": "https://openvex.dev/ns/v0.2.0",
- "@id": "urn:uuid:b0949d23-76f0-500c-b425-a520025f81fa",
+ "@id": "urn:uuid:71908e65-051e-5c18-87b1-82bff9ef7d94",
  "author": "Buddy SBOM triage (utils/sbom/gen_vex.py)",
  "timestamp": "2026-11-28T00:00:00Z",
  "version": 1,
@@ -2754,7 +2754,7 @@
    },
    "products": [
     {
-     "@id": "pkg:generic/wpa_supplicant-espressif@a192988b7906680440213eefc730d99dec0ce237"
+     "@id": "pkg:generic/wpa_supplicant-espressif@816bf9bc249f3e3ddae07396490656fce82e25b0"
     }
    ],
    "status": "not_affected",
@@ -2767,7 +2767,7 @@
    },
    "products": [
     {
-     "@id": "pkg:generic/wpa_supplicant-espressif@a192988b7906680440213eefc730d99dec0ce237"
+     "@id": "pkg:generic/wpa_supplicant-espressif@816bf9bc249f3e3ddae07396490656fce82e25b0"
     }
    ],
    "status": "not_affected",
@@ -2780,7 +2780,7 @@
    },
    "products": [
     {
-     "@id": "pkg:generic/wpa_supplicant-espressif@a192988b7906680440213eefc730d99dec0ce237"
+     "@id": "pkg:generic/wpa_supplicant-espressif@816bf9bc249f3e3ddae07396490656fce82e25b0"
     }
    ],
    "status": "not_affected",
@@ -2793,7 +2793,7 @@
    },
    "products": [
     {
-     "@id": "pkg:generic/wpa_supplicant-espressif@a192988b7906680440213eefc730d99dec0ce237"
+     "@id": "pkg:generic/wpa_supplicant-espressif@816bf9bc249f3e3ddae07396490656fce82e25b0"
     }
    ],
    "status": "not_affected",
@@ -2806,7 +2806,7 @@
    },
    "products": [
     {
-     "@id": "pkg:generic/wpa_supplicant-espressif@a192988b7906680440213eefc730d99dec0ce237"
+     "@id": "pkg:generic/wpa_supplicant-espressif@816bf9bc249f3e3ddae07396490656fce82e25b0"
     }
    ],
    "status": "not_affected",
@@ -2819,7 +2819,7 @@
    },
    "products": [
     {
-     "@id": "pkg:generic/wpa_supplicant-espressif@a192988b7906680440213eefc730d99dec0ce237"
+     "@id": "pkg:generic/wpa_supplicant-espressif@816bf9bc249f3e3ddae07396490656fce82e25b0"
     }
    ],
    "status": "not_affected",
@@ -2832,7 +2832,7 @@
    },
    "products": [
     {
-     "@id": "pkg:generic/wpa_supplicant-espressif@a192988b7906680440213eefc730d99dec0ce237"
+     "@id": "pkg:generic/wpa_supplicant-espressif@816bf9bc249f3e3ddae07396490656fce82e25b0"
     }
    ],
    "status": "not_affected",
@@ -2845,7 +2845,7 @@
    },
    "products": [
     {
-     "@id": "pkg:generic/wpa_supplicant-espressif@a192988b7906680440213eefc730d99dec0ce237"
+     "@id": "pkg:generic/wpa_supplicant-espressif@816bf9bc249f3e3ddae07396490656fce82e25b0"
     }
    ],
    "status": "not_affected",
@@ -2858,7 +2858,7 @@
    },
    "products": [
     {
-     "@id": "pkg:generic/wpa_supplicant-espressif@a192988b7906680440213eefc730d99dec0ce237"
+     "@id": "pkg:generic/wpa_supplicant-espressif@816bf9bc249f3e3ddae07396490656fce82e25b0"
     }
    ],
    "status": "not_affected",

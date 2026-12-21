@@ -1,4 +1,5 @@
 #include "metric.h"
+#include "metric_interval.hpp"
 #include "cmsis_os.h"
 #include "timing.h"
 #include <logging/log.hpp>
@@ -84,7 +85,7 @@ static void metric_system_task_run(const void *) {
 
 static bool check_min_interval(metric_t *metric, uint32_t timestamp) {
     if (metric->min_interval_ms) {
-        return ticks_diff(timestamp, metric->_last_update_timestamp) >= 1000 * (int32_t)metric->min_interval_ms;
+        return metric_interval_elapsed(timestamp, metric->_last_update_timestamp, metric->min_interval_ms);
     } else {
         return true;
     }

@@ -67,18 +67,18 @@ dependencies = {
         },
     },
     'gcc-arm-none-eabi': {
-        'version': '13.3.1',
+        'version': '16.2.1',
         'url': {
-            'Linux': 'https://developer.arm.com/-/media/Files/downloads/gnu/13.3.rel1/binrel/arm-gnu-toolchain-13.3.rel1-x86_64-arm-none-eabi.tar.xz',
-            'Linux-aarch64': 'https://developer.arm.com/-/media/Files/downloads/gnu/13.3.rel1/binrel/arm-gnu-toolchain-13.3.rel1-aarch64-arm-none-eabi.tar.xz',
-            'Windows': 'https://developer.arm.com/-/media/Files/downloads/gnu/13.3.rel1/binrel/arm-gnu-toolchain-13.3.rel1-mingw-w64-i686-arm-none-eabi.zip',
-            'Darwin': 'https://developer.arm.com/-/media/Files/downloads/gnu/13.3.rel1/binrel/arm-gnu-toolchain-13.3.rel1-darwin-x86_64-arm-none-eabi.tar.xz',
+            'Linux': 'https://gitlab.arm.com/api/v4/projects/tooling%2Fgnu-toolchains-for-arm/packages/generic/gnu-toolchain/16.2.rel1/arm-gnu-toolchain-16.2.rel1-x86_64-arm-none-eabi.tar.xz',
+            'Linux-aarch64': 'https://gitlab.arm.com/api/v4/projects/tooling%2Fgnu-toolchains-for-arm/packages/generic/gnu-toolchain/16.2.rel1/arm-gnu-toolchain-16.2.rel1-aarch64-arm-none-eabi.tar.xz',
+            'Windows': 'https://gitlab.arm.com/api/v4/projects/tooling%2Fgnu-toolchains-for-arm/packages/generic/gnu-toolchain/16.2.rel1/arm-gnu-toolchain-16.2.rel1-mingw-w64-x86_64-arm-none-eabi.zip',
+            'Darwin': 'https://gitlab.arm.com/api/v4/projects/tooling%2Fgnu-toolchains-for-arm/packages/generic/gnu-toolchain/16.2.rel1/arm-gnu-toolchain-16.2.rel1-darwin-arm64-arm-none-eabi.tar.xz',
         },
         'sha256': {
-            'Linux': '95c011cee430e64dd6087c75c800f04b9c49832cc1000127a92a97f9c8d83af4',
-            'Linux-aarch64': 'c8824bffd057afce2259f7618254e840715f33523a3d4e4294f471208f976764',
-            'Windows': 'e46fda043c0ce83582bc8db4b3ef85f77f4beb7333344c2f4193c17e1167a095',
-            'Darwin': '1ab00742d1ed0926e6f227df39d767f8efab46f5250505c29cb81f548222d794',
+            'Linux': '1d5335acd8f4174f7bade99840a136b6996e5c6156147d41356939dc4d13c2d2',
+            'Linux-aarch64': 'c31a799867bd47b532e24d3d330ca12f61799343e1140a0ab522f03847cc30e2',
+            'Windows': '0e6e7ee43b38a3a108c4afd37b0418d28688e5b85a79b6b0bde60154717087a1',
+            'Darwin': '1660cffd8c92f8d57b3f04149c80604a3b5825c7cefa998f2f346a4d599ed29a',
         },
     },
     'clang-format': {

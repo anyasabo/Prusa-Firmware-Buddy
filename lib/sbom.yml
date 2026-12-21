@@ -242,8 +242,8 @@ components:
     purl: pkg:github/stmicroelectronics/cmsis_device_g4@v1.2.2
     supplier: "Organization: STMicroelectronics"
     license: Apache-2.0
-    note: New in v9.2.0 (6015999c1), for the chamber heater controller puppy (XL). No NVD CPE assumed, as for the other ST device packs; not checked.
-    patches: []  # not compared with upstream (2026-12-21)
+    note: New in v9.2.0 (6015999c1), copied from the Prusa internal fork. Vendored, but no target links STM32G4xx::CMSIS (2026-12-21), so no image ships it. No NVD CPE check.
+    patches: []  # not compared with upstream: the copy comes from the Prusa internal fork
 
   lib/Drivers/lis2dh12-pid:
     name: lis2dh12-pid
@@ -303,8 +303,8 @@ components:
     purl: pkg:github/stmicroelectronics/stm32g4xx_hal_driver@v1.2.2
     supplier: "Organization: STMicroelectronics"
     license: BSD-3-Clause
-    note: New in v9.2.0 (145b213bb), for the chamber heater controller puppy (XL). No NVD CPE assumed, as for the other ST HAL drivers; not checked.
-    patches: []  # not compared with upstream (2026-12-21)
+    note: New in v9.2.0 (145b213bb), copied from the Prusa internal fork. Vendored, but no target links STM32G4_HAL (2026-12-21), so no image ships it. No NVD CPE check.
+    patches: []  # not compared with upstream: the copy comes from the Prusa internal fork
 
   lib/Drivers/stm32h5xx_hal_driver:
     name: stm32h5xx_hal_driver
@@ -379,7 +379,6 @@ components:
       First-party. Upstream has no tags; synthetic version. License from
       setup.py SPDX header (GPL-3.0-or-later). No NVD CPE (checked 2026-11-03).
     patches:
-      - yaml/buddy-error-codes.yaml, prusaerrors/buddy/errors.yaml: other text of the accelerometer error (checked 2026-11-26)
       - yaml/buddy-error-codes.yaml: the fork code XX899 LOADCELL_OVERLOAD (approved false)
 
   lib/Prusa-Firmware-MMU:
@@ -844,19 +843,20 @@ components:
 
   lib/Drivers/CMSIS/Include:
     name: cmsis-core
-    version: 5.4.0
+    version: 5.6.0
     repository: https://github.com/ARM-software/CMSIS_5
-    upstream_commit: 0b521765067ac87b142cd96b5f578ffb399090cc  # tag 5.4.0
+    upstream_commit: b5f0603d6a584d1724d952fd8b0737458b90d62b  # tag 5.6.0
     cpe: null
-    purl: pkg:github/arm-software/cmsis_5@5.4.0
+    purl: pkg:github/arm-software/cmsis_5@5.6.0
     supplier: "Organization: Arm Limited"
     license: Apache-2.0
     note: >-
-      CMSIS-Core(M) headers from CMSIS/Core/Include of the CMSIS 5.4.0 pack
-      (cmsis_version.h reports Core(M) 5.1). All 21 files are byte-identical to
-      tag 5.4.0. No NVD CPE (checked 2026-11-03); the only CMSIS product in NVD is
+      CMSIS-Core(M) headers from CMSIS/Core/Include of the CMSIS 5.6.0 pack
+      (cmsis_version.h reports Core(M) 5.3), since v9.2.0 6015999c1. 23 of the 24
+      files are byte-identical to tag 5.6.0 (git blob SHAs, 2026-12-21). No NVD CPE (checked 2026-11-03); the only CMSIS product in NVD is
       arm:cmsis-rtos, which is not vendored here.
-    patches: []  # identical to upstream (subset)
+    patches:
+      - cmsis_gcc.h: __cmsis_start() (the copy and zero table start-up code) is removed
 
   lib/esp-serial-flasher:
     name: esp-serial-flasher

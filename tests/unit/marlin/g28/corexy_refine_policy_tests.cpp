@@ -445,6 +445,14 @@ TEST_CASE("corexy_refine: refine loop") {
         CHECK(hooks.count("ask_calibration") == 0);
         CHECK(hooks.log.back() == "refine_calibrate");
     }
+    SECTION("a failed calibration in place asks again as a failed refinement") {
+        hooks.refine_default = false;
+        hooks.failure_answers = { FailureAnswer::calibrate, FailureAnswer::abort };
+        CHECK_FALSE(refine(hooks, ix, g28_d));
+        CHECK(hooks.count("ask_calibrate_in_place") == 1);
+        CHECK(hooks.count("ask_refinement_failed") == 1);
+        CHECK(hooks.log.back() == "abort");
+    }
     SECTION("abort at the calibrate in place prompt") {
         hooks.refine_default = false;
         hooks.failure_answers = { FailureAnswer::abort };

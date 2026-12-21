@@ -246,10 +246,11 @@ namespace {
     template <class F>
     GcodeUpload::Result try_rename(const char *src, std::span<char> fn, bool overwrite, F f) {
         struct stat st = {};
-        // EXPERIMENT (r1): without overwrite, the rename itself refuses an
-        // existing target (FatFs FR_EXIST -> EEXIST), so the stat (a directory
-        // scan) is only needed to find a file to replace.
-        const bool skip_stat = !overwrite && upload_experiment::rename_without_stat;
+        // EXPERIMENT (r1): without overwrite, the FatFs rename itself refuses an
+        // existing target (FR_EXIST -> EEXIST), so the stat (a directory scan) is
+        // only needed to find a file to replace. The littlefs rename replaces an
+        // existing target, so littlefs always needs the stat.
+        const bool skip_stat = !overwrite && upload_experiment::rename_without_stat && filesystem_path_has_short_names(fn.data());
         int stat_result = skip_stat ? -1 : stat_retry(fn.data(), &st);
         if (stat_result == 0 && S_ISREG(st.st_mode) && overwrite) {
             int result = remove(fn.data());

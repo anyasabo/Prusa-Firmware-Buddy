@@ -45,6 +45,9 @@ target_include_directories(
                       ${CMAKE_CURRENT_SOURCE_DIR}/include
   )
 
+add_executable(metric_interval_tests metric_interval_test.cpp)
+target_include_directories(metric_interval_tests PUBLIC ${CMAKE_SOURCE_DIR}/src/common)
+
 add_executable(circle_buffer_tests circle_buffer_test.cpp)
 target_include_directories(
   circle_buffer_tests PUBLIC ${CMAKE_SOURCE_DIR}/src/common ${CMAKE_SOURCE_DIR}/include
@@ -141,6 +144,7 @@ add_catch_test(lfn_tests)
 add_catch_test(support_utils_tests)
 add_catch_test(str_utils_tests)
 add_catch_test(timing_tests)
+add_catch_test(metric_interval_tests)
 add_catch_test(circle_buffer_tests)
 add_catch_test(circular_buffer_tests)
 add_catch_test(weighted_modus_tests)

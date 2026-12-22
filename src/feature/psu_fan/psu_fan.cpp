@@ -55,7 +55,7 @@ void PsuFan::set_pwm(uint8_t pwm) {
 bool PsuFan::is_rpm_ok() {
     static constexpr uint32_t rpm_start_delay_ms = 5000;
     const auto fan_rpm = get_rpm();
-    if (!fan_rpm.has_value() || start_timestamp_ms == 0 || ticks_diff(start_timestamp_ms + rpm_start_delay_ms, ticks_ms()) >= 0) {
+    if (!fan_rpm.has_value() || start_timestamp_ms == 0 || ticks_ms() - start_timestamp_ms <= rpm_start_delay_ms) {
         return true;
     }
 

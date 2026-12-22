@@ -14,7 +14,7 @@ USBH_HandleTypeDef hUsbHostHS;
 
 static std::atomic<bool> media_inserted = false;
 static std::atomic<bool> media_inserted_since_startup = false;
-static uint32_t media_startup_detection_end_s = 0;
+static int64_t media_startup_detection_end_us = 0;
 
 namespace usb_host {
 
@@ -123,8 +123,8 @@ void restart_timer_callback(TimerHandle_t) {
 }
 
 bool block_one_click_print() {
-    // The upper limit stops a stale value: without it, the block starts again for up to 24.8 days
-    // when ticks_ms() wraps (each 49.7 days). With it, a stale value blocks for 800 ms each 49.7 days.
+    // The upper limit keeps a stale value from blocking for up to 24.8 days after the wrap of the
+    // tick (each 49.7 days). A stale value blocks for at most the block time in each 49.7 days.
     const int32_t remaining_ms = ticks_diff(block_one_click_print_until_ms, ticks_ms());
     return remaining_ms > 0 && remaining_ms <= block_one_click_print_ms;
 }
@@ -141,10 +141,9 @@ void MX_USB_HOST_Init(void) {
     osDelay(200);
     HAL_GPIO_WritePin(GPIOE, GPIO_PIN_5, GPIO_PIN_RESET);
 #endif
-    // A USB device (flash drive) that is detected in the first 3 s was present at start. Seconds
-    // do not wrap in the life of the printer, so this deadline needs no wrap handling. The
-    // resolution of 1 s makes the window 3 to 4 s.
-    media_startup_detection_end_s = ticks_s() + 4;
+    // A USB device (flash drive) that is detected in the first 3 s was present at start.
+    // The microsecond timestamp does not wrap, so this deadline needs no wrap handling.
+    media_startup_detection_end_us = get_timestamp_us() + 3'000'000;
 
     usbh_power_cycle::init();
     if (USBH_Init(&hUsbHostHS, USBH_UserProcess, HOST_HS) != USBH_OK) {
@@ -159,8 +158,8 @@ void MX_USB_HOST_Init(void) {
 }
 
 void USBH_UserProcess(USBH_HandleTypeDef *phost, uint8_t id) {
-    if (media_startup_detection_end_s != 0 && ticks_s() >= media_startup_detection_end_s) {
-        media_startup_detection_end_s = 0;
+    if (media_startup_detection_end_us != 0 && get_timestamp_us() >= media_startup_detection_end_us) {
+        media_startup_detection_end_us = 0;
     }
 
     switch (id) {
@@ -184,7 +183,7 @@ void USBH_UserProcess(USBH_HandleTypeDef *phost, uint8_t id) {
             break;
         }
 
-        media_inserted_since_startup = (media_startup_detection_end_s != 0);
+        media_inserted_since_startup = (media_startup_detection_end_us != 0);
         media_inserted = true;
 
         // Do not initialize marlin_client here - it blocks and media error

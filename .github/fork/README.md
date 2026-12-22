@@ -12,12 +12,12 @@
 
 ## Toolchain
 
-`anya/main` uses the latest toolchain, not the pins of upstream. Thus the full fork finds the problems of a new compiler early. The toolchain comes from the branch `toolchain-gcc16-fork`:
+`anya/main` uses the latest toolchain, not the pins of upstream. Thus the full fork finds the problems of a new compiler early:
 
-- GCC 16.2.0, binutils 2.47 and newlib 4.6.0: the Arch Linux `arm-none-eabi-*` packages, copied unchanged to the fork release `toolchain-arm-none-eabi-gcc-16.2.0-arch.1`. `utils/bootstrap.py` checks the SHA-256 of each package.
+- Arm GNU Toolchain 16.2.rel1 (GCC 16.2.1, binutils 2.46.1, newlib 4.6.0). `utils/bootstrap.py` is the same as in the upstream toolchain branch `anya/upstream-toolchain-gcc16`, except for CMake.
 - CMake 4.4.5 and Ninja 1.13.2.
 
-The topic branches for upstream keep the pinned upstream toolchain (Arm GCC 13.3.1, CMake 3.28.3, Ninja 1.10.2). Before you file a pull request, build the topic branch with that toolchain. To change the toolchain of `anya/main`, change `toolchain-gcc16-fork` and merge it again. `lib/sbom.yml` must describe the new versions, else `utils/sbom/ci.sh check` fails.
+The topic branches for upstream keep the pinned upstream toolchain (Arm GCC 13.3.1, CMake 3.28.3, Ninja 1.10.2). Before you file a pull request, build the topic branch with that toolchain. To change the toolchain of `anya/main`, make a fork commit on `anya/main`. `lib/sbom.yml` must describe the new versions, else `utils/sbom/ci.sh check` fails. The branch `toolchain-gcc16-fork` (the Arch GCC 16.2.0) is not maintained.
 
 ## Update
 

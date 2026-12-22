@@ -1371,24 +1371,24 @@ components:
   bootstrap:gcc-arm-none-eabi:
     bootstrap:
       dependency: gcc-arm-none-eabi
-      version: 16.2.0
-    name: arm-none-eabi-gcc
-    version: 16.2.0
-    url: https://github.com/anyasabo/Prusa-Firmware-Buddy/releases/tag/toolchain-arm-none-eabi-gcc-16.2.0-arch.1
+      version: 16.2.1
+    name: arm-gnu-toolchain
+    version: 16.2.1
+    url: https://gitlab.arm.com/tooling/gnu-toolchains-for-arm
     upstream_commit: null
     cpe: null
     purl: null
-    supplier: 'Organization: Arch Linux'
+    supplier: 'Organization: Arm'
     license: GPL-3.0-or-later
     scope: tool
-    note: Fork (anya/main) toolchain instead of the upstream Arm GNU Toolchain 13.3.rel1. The Arch Linux packages
-      arm-none-eabi-gcc 16.2.0-1, arm-none-eabi-binutils 2.47-1 and arm-none-eabi-newlib 4.6.0.20260123-1, copied
-      unchanged to a release of the fork. Not shipped; its runtime libraries are (see /newlib and /gcc-runtime).
+    note: Fork (anya/main) toolchain instead of the upstream Arm GNU Toolchain 13.3.rel1. Arm GNU Toolchain
+      16.2.rel1 (gcc 16.2.1 20261201, binutils 2.46.1, newlib 4.6.0). Not shipped; its runtime libraries are (see
+      /newlib and /gcc-runtime).
       Record in CycloneDX formulation.
   bootstrap:gcc-arm-none-eabi/newlib:
     bootstrap:
       dependency: gcc-arm-none-eabi
-      version: 16.2.0
+      version: 16.2.1
     name: newlib
     version: 4.6.0
     repository: https://sourceware.org/git/newlib-cygwin.git
@@ -1400,18 +1400,18 @@ components:
     images:
     - main
     - puppy
-    note: newlib-nano 4.6.0.20260123 as built by the Arch Linux package arm-none-eabi-newlib 4.6.0.20260123-1
-      (libc_nano, libm, libnosys); anfc links the full libc.a.
+    note: newlib-nano 4.6.0 as built by Arm GNU Toolchain 16.2.rel1 (libc_nano, libm, libnosys); anfc links the
+      full libc.a.
   bootstrap:gcc-arm-none-eabi/gcc-runtime:
     bootstrap:
       dependency: gcc-arm-none-eabi
-      version: 16.2.0
+      version: 16.2.1
     name: gcc-runtime
-    version: 16.2.0
+    version: 16.2.1
     repository: https://gcc.gnu.org/git/gcc.git
     upstream_commit: null
-    cpe: cpe:2.3:a:gnu:gcc:16.2.0:*:*:*:*:*:*:*
-    purl: pkg:generic/gcc@16.2.0
+    cpe: cpe:2.3:a:gnu:gcc:16.2.1:*:*:*:*:*:*:*
+    purl: pkg:generic/gcc@16.2.1
     supplier: 'Organization: GNU Project'
     license: GPL-3.0-or-later WITH GCC-exception-3.1
     images:

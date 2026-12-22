@@ -8,7 +8,6 @@
 #       them if they are not.
 #
 # pylint: disable=line-too-long
-import contextlib
 import hashlib
 import os
 import platform
@@ -68,30 +67,19 @@ dependencies = {
         },
     },
     'gcc-arm-none-eabi': {
-        # Fork only: GCC 16.2 from the Arch Linux packages (arm-none-eabi-gcc 16.2.0-1,
-        # arm-none-eabi-binutils 2.47-1, arm-none-eabi-newlib 4.6.0.20260123-1), copied
-        # unchanged to a release of the fork. The packages are unpacked into one prefix.
-        # Host: Linux x86_64 with GLIBC 2.38 or newer, and libisl23, libmpc3, libmpfr6,
-        # libgmp10, zlib1g and libzstd1 (Ubuntu package names). objdump and readelf also need
-        # libdebuginfod1t64 (the build does not use them).
-        'version': '16.2.0',
-        'archives': {
-            'Linux-x86_64': [
-                {
-                    'url': 'https://github.com/anyasabo/Prusa-Firmware-Buddy/releases/download/toolchain-arm-none-eabi-gcc-16.2.0-arch.1/arm-none-eabi-gcc-16.2.0-1-x86_64.pkg.tar.zst',
-                    'sha256': 'b3fca2319f030bafe17873b4cbcaef3d643043a99f18317cc2793bcaf563b702',
-                },
-                {
-                    'url': 'https://github.com/anyasabo/Prusa-Firmware-Buddy/releases/download/toolchain-arm-none-eabi-gcc-16.2.0-arch.1/arm-none-eabi-binutils-2.47-1-x86_64.pkg.tar.zst',
-                    'sha256': 'b494d4e01cc35c4bcef8522c28d32a9b086460f1037eaaa7a046f2c378d0d7d1',
-                },
-                {
-                    'url': 'https://github.com/anyasabo/Prusa-Firmware-Buddy/releases/download/toolchain-arm-none-eabi-gcc-16.2.0-arch.1/arm-none-eabi-newlib-4.6.0.20260123-1-any.pkg.tar.zst',
-                    'sha256': '52a414b03ef9a641b0d1e2009e093998954cbe95196cfac7649e47f97e23eda3',
-                },
-            ],
+        'version': '16.2.1',
+        'url': {
+            'Linux': 'https://gitlab.arm.com/api/v4/projects/tooling%2Fgnu-toolchains-for-arm/packages/generic/gnu-toolchain/16.2.rel1/arm-gnu-toolchain-16.2.rel1-x86_64-arm-none-eabi.tar.xz',
+            'Linux-aarch64': 'https://gitlab.arm.com/api/v4/projects/tooling%2Fgnu-toolchains-for-arm/packages/generic/gnu-toolchain/16.2.rel1/arm-gnu-toolchain-16.2.rel1-aarch64-arm-none-eabi.tar.xz',
+            'Windows': 'https://gitlab.arm.com/api/v4/projects/tooling%2Fgnu-toolchains-for-arm/packages/generic/gnu-toolchain/16.2.rel1/arm-gnu-toolchain-16.2.rel1-mingw-w64-x86_64-arm-none-eabi.zip',
+            'Darwin': 'https://gitlab.arm.com/api/v4/projects/tooling%2Fgnu-toolchains-for-arm/packages/generic/gnu-toolchain/16.2.rel1/arm-gnu-toolchain-16.2.rel1-darwin-arm64-arm-none-eabi.tar.xz',
         },
-        'strip_prefix': 'usr',
+        'sha256': {
+            'Linux': '1d5335acd8f4174f7bade99840a136b6996e5c6156147d41356939dc4d13c2d2',
+            'Linux-aarch64': 'c31a799867bd47b532e24d3d330ca12f61799343e1140a0ab522f03847cc30e2',
+            'Windows': '0e6e7ee43b38a3a108c4afd37b0418d28688e5b85a79b6b0bde60154717087a1',
+            'Darwin': '1660cffd8c92f8d57b3f04149c80604a3b5825c7cefa998f2f346a4d599ed29a',
+        },
     },
     'clang-format': {
         'version': '16-83817c2f',
@@ -292,94 +280,6 @@ def verify_sha256(filename: Path, expected: str):
                            f'expected {expected}, got {digest.hexdigest()}')
 
 
-@contextlib.contextmanager
-def open_zstd(filename: Path):
-    """Open a .zst file for reading, decompressed.
-
-    With an external decompressor, raise an error at the end if it failed. A stream that
-    stops early can end at a tar block boundary, and then tarfile reports no error.
-    """
-    try:
-        from compression import zstd  # Python 3.14 and newer
-    except ImportError:
-        zstd = None
-    if zstd:
-        with zstd.open(filename, 'rb') as file:
-            yield file
-        return
-    try:
-        import zstandard
-    except ImportError:
-        zstandard = None
-    if zstandard:
-        with open(filename, 'rb') as file:
-            yield zstandard.ZstdDecompressor().stream_reader(file)
-        return
-    if shutil.which('zstd'):
-        command = ['zstd', '-dc', str(filename)]
-    else:
-        # bootstrap() installs the pip packages (with zstandard) into the venv before the
-        # dependencies, but this script can run with another interpreter.
-        command = [
-            str(venv_bin_dir / 'python'), '-c',
-            'import sys, zstandard; zstandard.ZstdDecompressor().copy_stream('
-            'open(sys.argv[1], "rb"), sys.stdout.buffer)',
-            str(filename)
-        ]
-    process = subprocess.Popen(command, stdout=subprocess.PIPE)
-    try:
-        yield process.stdout
-        # tarfile stops at the end-of-archive blocks. Read the rest, so that the
-        # decompressor does not fail with a broken pipe.
-        while process.stdout.read(1 << 20):
-            pass
-    finally:
-        process.stdout.close()
-        returncode = process.wait()
-    if returncode != 0:
-        raise RuntimeError(
-            f'{command[0]} failed with exit code {returncode} for {filename.name}'
-        )
-
-
-def install_archives(archives, directory: Path, strip_prefix=None):
-    """Download, check and unpack several archives into one `directory`.
-
-    Each archive is a dict with 'url' and 'sha256'. Members that start with a
-    dot (package metadata such as .PKGINFO) are skipped. `strip_prefix` is removed
-    from the start of each member path (for example 'usr' of a Linux package).
-    """
-    shutil.rmtree(directory, ignore_errors=True)
-    temp_directory = directory.with_suffix('.temp')
-    shutil.rmtree(temp_directory, ignore_errors=True)
-    temp_directory.mkdir(parents=True)
-    for archive in archives:
-        file = Path(urlparse(archive['url']).path).name
-        filename = Path(dependencies_dir) / file
-        print('Downloading ' + file, end=' ')
-        download_url(url=archive['url'], filename=filename)
-        verify_sha256(filename, archive['sha256'])
-        print('done')
-        print('Extracting ' + file, end=' ')
-        if file.endswith('.zst'):
-            with open_zstd(filename) as fileobj, tarfile.open(
-                    fileobj=fileobj, mode='r|') as tar:
-                for member in tar:
-                    if member.name.startswith('.'):
-                        continue
-                    if hasattr(tarfile, 'tar_filter'):
-                        tar.extract(member, temp_directory, filter='tar')
-                    else:
-                        tar.extract(member, temp_directory)
-        else:
-            extract_archive(filename, temp_directory)
-        os.remove(filename)
-        print('done')
-    source = temp_directory / strip_prefix if strip_prefix else temp_directory
-    shutil.move(str(source), str(directory))
-    shutil.rmtree(temp_directory, ignore_errors=True)
-
-
 def download_and_unzip(url: str, directory: Path, sha256=None):
     """Download a compressed file, check its SHA-256 (if given) and extract it at `directory`."""
     extract_dir = directory.with_suffix('.temp')
@@ -458,15 +358,12 @@ def install_dependency(dependency):
     url = specs.get('url', None)
     files = specs.get('files', None)
     sha256 = specs.get('sha256', None)
-    archives = specs.get('archives', None)
-    if archives is not None:
-        key = f'{platform.system()}-{platform.machine()}'
-        if key not in archives:
-            raise RuntimeError(
-                f'{dependency} {specs["version"]} is not available for {key}')
-        install_archives(archives[key], installation_directory,
-                         specs.get('strip_prefix', None))
-    elif url is not None:
+    if sha256 is not None and not (
+            isinstance(url, str) and isinstance(sha256, str)
+            or isinstance(url, dict) and isinstance(sha256, dict)):
+        raise RuntimeError(
+            f'{dependency}: sha256 must have the same form as url')
+    if url is not None:
         if isinstance(url, dict):
             full_description = f'{platform.system()}-{platform.machine()}'
             if full_description not in url:
@@ -474,7 +371,9 @@ def install_dependency(dependency):
             else:
                 key = full_description
             url = url[key]
-            if isinstance(sha256, dict):
+            if sha256 is not None:
+                if not isinstance(sha256.get(key), str):
+                    raise RuntimeError(f'{dependency}: no sha256 for {key}')
                 sha256 = sha256[key]
         download_and_unzip(url=url,
                            directory=installation_directory,

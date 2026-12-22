@@ -1,6 +1,6 @@
 {
  "@context": "https://openvex.dev/ns/v0.2.0",
- "@id": "urn:uuid:71908e65-051e-5c18-87b1-82bff9ef7d94",
+ "@id": "urn:uuid:5a049388-cc57-5b94-98a3-877c874c5771",
  "author": "Buddy SBOM triage (utils/sbom/gen_vex.py)",
  "timestamp": "2026-11-28T00:00:00Z",
  "version": 1,
@@ -1116,7 +1116,7 @@
    },
    "products": [
     {
-     "@id": "pkg:generic/gcc@16.2.0"
+     "@id": "pkg:generic/gcc@16.2.1"
     }
    ],
    "status": "not_affected",

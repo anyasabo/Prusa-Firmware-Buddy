@@ -32,7 +32,6 @@ unique_file_ptr encrypted_block_file(const e2ee::Decryptor::Block &plaintext) {
     for (size_t i = 0; i < input.size(); i++) {
         input[i] = plaintext[i] ^ iv_bytes[i];
     }
-    REQUIRE(psa_crypto_init() == PSA_SUCCESS);
     psa_key_attributes_t attributes = PSA_KEY_ATTRIBUTES_INIT;
     psa_set_key_type(&attributes, PSA_KEY_TYPE_AES);
     psa_set_key_usage_flags(&attributes, PSA_KEY_USAGE_ENCRYPT);

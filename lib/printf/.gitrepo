@@ -5,8 +5,8 @@
 ;
 [subrepo]
 	remote = git@github.com:mpaland/printf.git
-	branch = master
-	commit = d3b984684bb8a8bdc48cc7a1abecb93ce59bbe3e
-	parent = 8b028edad5bbb7e614341f6a10ce9fc4ba8d365c
+	branch = v4.2.2
+	commit = 2b2507fbfffe16103d5b97182787b037fbb58cc6
+	parent = 673f976e43de31032848a33a6996f941d73bfaca
 	method = merge
 	cmdver = 0.4.3

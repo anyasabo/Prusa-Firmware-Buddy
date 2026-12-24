@@ -116,7 +116,13 @@
 #define MBEDTLS_HAVE_ASM
 // Prefer smaller code over fast computations (our CPU is idle most of the time anyway).
 #define MBEDTLS_SHA256_SMALLER
-#define MBEDTLS_AES_ROM_TABLES
+// The AES tables are in RAM: aes_gen_tables() makes them at the first key setup, which is the seed
+// of the random generator in psa_crypto_init() at boot. Do not define MBEDTLS_AES_ROM_TABLES. The
+// CPU reads flash through the ART accelerator cache, so the time of a table read from flash depends
+// on the index, and an observer of the response times can find the key (CVE-2026-115492,
+// https://github.com/Mbed-TLS/mbedtls-docs/blob/604e80b067a70e448c9ee046d673772df2b162ea/security-advisories/mbedtls-security-advisory-2026-11-aes-rom-tables.md).
+// The SRAM of the STM32F4 has no cache and no wait states. These MCUs have no AES hardware.
+// One table for each direction (FEWER_TABLES): 2.6 KB of RAM instead of 8.7 KB.
 #define MBEDTLS_AES_FEWER_TABLES
 
 /* Platform */

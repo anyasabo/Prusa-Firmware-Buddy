@@ -992,6 +992,15 @@ USBH_StatusTypeDef USBH_MSC_Read(USBH_HandleTypeDef *phost,
     return  USBH_FAIL;
   }
 
+  /* Prusa: the callers give USBH_MSC_BLOCK_SIZE bytes of buffer for each block. The transfer is
+     length * block_size bytes, with the block size that the device reports in READ CAPACITY. A
+     larger block size makes the device write past the buffer (or read past it on a write).
+     USBH_NOT_SUPPORTED, not USBH_FAIL: the caller does not restart the USB for it. */
+  if (MSC_Handle->unit[lun].capacity.block_size != USBH_MSC_BLOCK_SIZE)
+  {
+    return USBH_NOT_SUPPORTED;
+  }
+
   /* Store the current lun */
   MSC_Handle->current_lun = lun;
   MSC_Handle->unit[lun].state = MSC_READ;
@@ -1040,6 +1049,15 @@ USBH_StatusTypeDef USBH_MSC_Write(USBH_HandleTypeDef *phost,
       (MSC_Handle->hbot.state != BOT_SEND_CBW))
   {
     return  USBH_FAIL;
+  }
+
+  /* Prusa: the callers give USBH_MSC_BLOCK_SIZE bytes of buffer for each block. The transfer is
+     length * block_size bytes, with the block size that the device reports in READ CAPACITY. A
+     larger block size makes the device write past the buffer (or read past it on a write).
+     USBH_NOT_SUPPORTED, not USBH_FAIL: the caller does not restart the USB for it. */
+  if (MSC_Handle->unit[lun].capacity.block_size != USBH_MSC_BLOCK_SIZE)
+  {
+    return USBH_NOT_SUPPORTED;
   }
 
   /* Store the current lun */

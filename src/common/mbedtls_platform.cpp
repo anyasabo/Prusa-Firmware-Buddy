@@ -87,8 +87,7 @@ void crypto_init() {
     mbedtls_threading_set_alt(mutex_init, mutex_destroy, mutex_lock, mutex_unlock,
         nullptr, nullptr, nullptr, nullptr, nullptr);
 #endif
-    // One init for all tasks. Before, each user called psa_crypto_init() on first use. Two tasks
-    // could then initialize the global state at the same time.
+    // One init for all tasks, before they start: psa_crypto_init() sets up global state.
     if (const psa_status_t status = psa_crypto_init(); status != PSA_SUCCESS) {
         log_error(Buddy, "psa_crypto_init failed: %d", static_cast<int>(status));
     }

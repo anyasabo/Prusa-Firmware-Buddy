@@ -439,6 +439,14 @@ extern "C" void vApplicationTickHook(void) {
     HAL_IncTick();
 }
 
+// HAL_Init() and HAL_RCC_ClockConfig() start SysTick with its interrupt. Its handler is the
+// FreeRTOS tick, which must not run before the scheduler starts: the task lists do not exist yet,
+// and PendSV still has its reset priority. The scheduler configures SysTick itself
+// (vPortSetupTimerInterrupt()).
+extern "C" HAL_StatusTypeDef HAL_InitTick(uint32_t) {
+    return HAL_OK;
+}
+
 static uint32_t temperature_raw = 0;
 
 /// Single GPIO filament sensor (PA5 on standard, PA9 on iX)

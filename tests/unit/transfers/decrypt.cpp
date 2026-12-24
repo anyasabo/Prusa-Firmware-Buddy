@@ -127,3 +127,28 @@ TEST_CASE("Decrypt file from an offset") {
     REQUIRE(out_used == size_left);
     REQUIRE(std::equal(out.begin(), out.end(), plain.begin() + offset));
 }
+
+extern "C" bool decrypt_tests_fail_alloc;
+
+// The setup imports the key into PSA. That can fail on the printer. Then the download must fail and
+// decrypt() must not run (it causes a BSOD).
+TEST_CASE("Decryptor setup failure") {
+    SECTION("Out of memory") {
+        decrypt_tests_fail_alloc = true;
+        Decryptor decryptor(key, nonce, 0, 16);
+        decrypt_tests_fail_alloc = false;
+        REQUIRE_FALSE(decryptor.valid());
+    }
+
+    SECTION("PSA not initialized (psa_crypto_init() failed at boot)") {
+        mbedtls_psa_crypto_free();
+        Decryptor decryptor(key, nonce, 0, 16);
+        REQUIRE(psa_crypto_init() == PSA_SUCCESS);
+        REQUIRE_FALSE(decryptor.valid());
+    }
+
+    SECTION("Success") {
+        Decryptor decryptor(key, nonce, 0, 16);
+        REQUIRE(decryptor.valid());
+    }
+}

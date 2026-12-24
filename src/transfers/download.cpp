@@ -159,6 +159,12 @@ public:
         if (!this->destination->seek(start_range)) {
             last_status = DownloadStep::FailedStorage;
             phase = Phase::Done;
+        } else if (!this->decryptor->valid()) {
+            // Without this check, the first decrypt() causes a BSOD. The usual cause is a lack of
+            // memory, which is temporary, so the transfer retries as after a network failure.
+            log_error(transfers, "decryptor setup failed");
+            last_status = DownloadStep::FailedNetwork;
+            phase = Phase::Done;
         }
     }
     Async(const Async &other) = delete;
@@ -401,7 +407,7 @@ public:
     // Start it inside the tcpip thread.
     void start() {
         if (phase == Phase::Done) {
-            // Failed at construction (destination seek)
+            // Failed at construction (destination seek or decryptor setup)
             return;
         }
         request_started = ticks_ms();

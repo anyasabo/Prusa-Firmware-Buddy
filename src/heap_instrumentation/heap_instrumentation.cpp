@@ -28,7 +28,9 @@
 #include "SEGGER_RTT.h"
 #include <common/sys.hpp>
 #include <device/board.h>
+#include <cinttypes>
 #include <cstddef>
+#include <cstdint>
 #include <cstdio>
 #include <cstring>
 
@@ -76,7 +78,7 @@ __attribute__((format(printf, 1, 2))) static void rtt_buffer_printf(const char *
 extern "C" void *__wrap_malloc(size_t size) {
     void *__real_malloc(size_t size);
     void *result = __real_malloc(size);
-    rtt_buffer_printf("hl{m,%d,0,0x%p}\n", size, result);
+    rtt_buffer_printf("hl{m,%d,0,0x%08" PRIXPTR "}\n", size, reinterpret_cast<uintptr_t>(result));
     return result;
 }
 
@@ -84,20 +86,20 @@ extern "C" void __wrap_free(void *ptr) {
     void __real_free(void *ptr);
     __real_free(ptr);
     if (ptr) {
-        rtt_buffer_printf("hl{f,0x%p}\n", ptr);
+        rtt_buffer_printf("hl{f,0x%08" PRIXPTR "}\n", reinterpret_cast<uintptr_t>(ptr));
     }
 }
 
 extern "C" void *__wrap_calloc(size_t nmemb, size_t size) {
     void *__real_calloc(size_t nmemb, size_t size);
     void *result = __real_calloc(nmemb, size);
-    rtt_buffer_printf("hl{c,%d,0,0x%p}\n", nmemb * size, result);
+    rtt_buffer_printf("hl{c,%d,0,0x%08" PRIXPTR "}\n", nmemb * size, reinterpret_cast<uintptr_t>(result));
     return result;
 }
 
 extern "C" void *__wrap_realloc(void *ptr, size_t size) {
     void *__real_realloc(void *ptr, size_t size);
     void *result = __real_realloc(ptr, size);
-    rtt_buffer_printf("hl{r,%d,0,0x%p}\n", size, result);
+    rtt_buffer_printf("hl{r,%d,0,0x%08" PRIXPTR "}\n", size, reinterpret_cast<uintptr_t>(result));
     return result;
 }

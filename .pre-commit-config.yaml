@@ -34,6 +34,15 @@ repos:
       always_run: true
       language: python
       language_version: python3
+    - id: check-sbom-manifest
+      name: check-sbom-manifest
+      description: This hook fails if lib/sbom.yml does not match the .gitrepo files and the versions in utils/bootstrap.py.
+      entry: python utils/sbom/check_sbom_manifest.py
+      pass_filenames: false
+      always_run: true # the global exclude hides most .gitrepo files
+      language: python
+      language_version: python3
+      additional_dependencies: ['pyyaml==6.0.3', 'jsonschema==4.25.1']
     - id: generate-log-components-overview
       name: log-components-doc-generate
       description: This hook generate an overview of currently defined Log Components.

@@ -3,6 +3,7 @@
 
 #include <catch2/catch_test_macros.hpp>
 #include <mbedtls/x509_crt.h>
+#include <psa/crypto.h>
 
 #include <cstddef>
 #include <cstdint>
@@ -119,33 +120,43 @@ int parse_basic_constraints(ParsedCertificate &cert, const Bytes &value) {
 } // namespace
 
 TEST_CASE("basicConstraints parsing", "[mbedtls]") {
+    // mbedtls 4 parses the public key through PSA
+    REQUIRE(psa_crypto_init() == PSA_SUCCESS);
     ParsedCertificate cert;
 
     SECTION("CA") {
         REQUIRE(parse_basic_constraints(cert, { 0x30, 0x03, 0x01, 0x01, 0xFF }) == 0);
-        CHECK(cert.crt.ca_istrue == 1);
+        CHECK(cert.crt.MBEDTLS_PRIVATE(ca_istrue) == 1);
     }
 
     SECTION("Empty sequence is not a CA") {
         REQUIRE(parse_basic_constraints(cert, { 0x30, 0x00 }) == 0);
-        CHECK(cert.crt.ca_istrue == 0);
+        CHECK(cert.crt.MBEDTLS_PRIVATE(ca_istrue) == 0);
     }
 
     SECTION("Explicit FALSE is not a CA") {
         REQUIRE(parse_basic_constraints(cert, { 0x30, 0x03, 0x01, 0x01, 0x00 }) == 0);
-        CHECK(cert.crt.ca_istrue == 0);
+        CHECK(cert.crt.MBEDTLS_PRIVATE(ca_istrue) == 0);
     }
 
     SECTION("CA with path length") {
         REQUIRE(parse_basic_constraints(cert, { 0x30, 0x06, 0x01, 0x01, 0xFF, 0x02, 0x01, 0x00 }) == 0);
-        CHECK(cert.crt.ca_istrue == 1);
+        CHECK(cert.crt.MBEDTLS_PRIVATE(ca_istrue) == 1);
         // mbedTLS stores pathLen + 1
-        CHECK(cert.crt.max_pathlen == 1);
+        CHECK(cert.crt.MBEDTLS_PRIVATE(max_pathlen) == 1);
     }
 
-    SECTION("INTEGER in place of the cA BOOLEAN is rejected") {
-        CHECK(parse_basic_constraints(cert, { 0x30, 0x03, 0x02, 0x01, 0x05 }) != 0);
-        CHECK(parse_basic_constraints(cert, { 0x30, 0x03, 0x02, 0x01, 0x00 }) != 0);
+    // CVE-2026-49300: mbedtls 2.28 read an INTEGER in place of the cA BOOLEAN as cA. mbedtls 4.1.2
+    // reads it as RFC 5280 does: cA is absent (DEFAULT FALSE) and the INTEGER is pathLenConstraint.
+    SECTION("INTEGER in place of the cA BOOLEAN is not a CA") {
+        REQUIRE(parse_basic_constraints(cert, { 0x30, 0x03, 0x02, 0x01, 0x05 }) == 0);
+        CHECK(cert.crt.MBEDTLS_PRIVATE(ca_istrue) == 0);
+        CHECK(cert.crt.MBEDTLS_PRIVATE(max_pathlen) == 6);
+    }
+
+    SECTION("INTEGER 0 in place of the cA BOOLEAN is not a CA") {
+        REQUIRE(parse_basic_constraints(cert, { 0x30, 0x03, 0x02, 0x01, 0x00 }) == 0);
+        CHECK(cert.crt.MBEDTLS_PRIVATE(ca_istrue) == 0);
     }
 
     SECTION("Data past the SEQUENCE is rejected") {
@@ -162,6 +173,6 @@ TEST_CASE("Built-in certificates parse as CAs", "[mbedtls]") {
     for (const std::span<const unsigned char> der : certificates) {
         ParsedCertificate cert;
         REQUIRE(cert.parse(der) == 0);
-        CHECK(cert.crt.ca_istrue == 1);
+        CHECK(cert.crt.MBEDTLS_PRIVATE(ca_istrue) == 1);
     }
 }

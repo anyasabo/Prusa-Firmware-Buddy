@@ -6,7 +6,7 @@
 #include <inttypes.h> // PRI* macros (not available in <cinttypes>)
 #include "../wui_api.h"
 
-#include <mbedtls/md5.h>
+#include <psa/crypto.h>
 #include <random/random.h>
 #include <str_utils.hpp>
 
@@ -16,6 +16,7 @@
 #include <http_req_automaton.h>
 
 #include <cstring>
+#include <optional>
 #include <cmath>
 #include <bsod/bsod.h>
 
@@ -364,18 +365,20 @@ bool RequestParser::check_auth(Step &out) const {
 namespace {
     static const size_t MD5_SIZE = 16;
     static const size_t MD5_HEX_SIZE = 33;
-    void md5_update(mbedtls_md5_context &ctx, string_view first) {
-        mbedtls_md5_update(&ctx, (const uint8_t *)first.data(), first.size());
+    void md5_update(psa_hash_operation_t &ctx, string_view first) {
+        psa_hash_update(&ctx, (const uint8_t *)first.data(), first.size());
     }
     template <typename... Args>
-    std::array<uint8_t, MD5_SIZE> md5_hash(Args... args) {
-        std::array<uint8_t, MD5_SIZE> hash;
-        mbedtls_md5_context ctx;
-        mbedtls_md5_init(&ctx);
-        mbedtls_md5_starts(&ctx);
+    std::optional<std::array<uint8_t, MD5_SIZE>> md5_hash(Args... args) {
+        std::array<uint8_t, MD5_SIZE> hash {};
+        psa_hash_operation_t ctx = PSA_HASH_OPERATION_INIT;
+        psa_hash_setup(&ctx, PSA_ALG_MD5);
         (md5_update(ctx, args), ...);
-        mbedtls_md5_finish(&ctx, hash.data());
-        mbedtls_md5_free(&ctx);
+        size_t hash_len;
+        if (psa_hash_finish(&ctx, hash.data(), hash.size(), &hash_len) != PSA_SUCCESS) {
+            psa_hash_abort(&ctx);
+            return std::nullopt;
+        }
 
         return hash;
     }
@@ -399,17 +402,23 @@ bool RequestParser::check_digest_auth(uint64_t nonce_to_use) const {
         }
         auto hash_a1 = md5_hash(PRUSA_LINK_USERNAME, ":", AUTH_REALM, ":", pass);
         auto hash_a2 = md5_hash(to_str(method), ":", uri());
+        if (!hash_a1 || !hash_a2) {
+            return false;
+        }
 
         char ha1[MD5_HEX_SIZE];
-        hash_to_string(hash_a1, ha1, sizeof(ha1));
+        hash_to_string(*hash_a1, ha1, sizeof(ha1));
 
         char ha2[MD5_HEX_SIZE];
-        hash_to_string(hash_a2, ha2, sizeof(ha2));
+        hash_to_string(*hash_a2, ha2, sizeof(ha2));
 
         char nonce_string[17];
         snprintf(nonce_string, sizeof(nonce_string), "%016" PRIx64, nonce_to_use);
 
         auto hash = md5_hash(ha1, ":", nonce_string, ":", ha2);
+        if (!hash) {
+            return false;
+        }
 
         for (size_t i = 0; i < MD5_SIZE; i++) {
             uint8_t to_compare {};
@@ -419,7 +428,7 @@ bool RequestParser::check_digest_auth(uint64_t nonce_to_use) const {
                 to_compare = (digest_params->recieved_response[0] << (i - 8) * 8) >> 56;
             }
 
-            if (to_compare != hash[i]) {
+            if (to_compare != (*hash)[i]) {
                 return false;
             }
         }

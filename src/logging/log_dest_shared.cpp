@@ -2,6 +2,8 @@
 
 #include <printf/printf.h>
 
+#include <cinttypes>
+
 namespace logging {
 
 static const char *log_severity_to_str(Severity severity) {
@@ -24,7 +26,7 @@ static const char *log_severity_to_str(Severity severity) {
 void log_format_simple(FormattedEvent *event, void (*out_fn)(char character, void *arg), void *arg) {
     // Format:
     // 3.32s [INFO - GUI:4] log message
-    fctprintf(out_fn, arg, "%u.%03us [%s - %s:%i] %s",
+    fctprintf(out_fn, arg, "%" PRIu32 ".%03" PRIu32 "s [%s - %s:%i] %s",
         event->timestamp.sec,
         event->timestamp.us / 1000,
         log_severity_to_str(event->severity),

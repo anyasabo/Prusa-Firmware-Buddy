@@ -33,17 +33,18 @@ add_library(
   ${MBEDTLS_ROOT}/library/x509_oid.c
   )
 
-# bignum.c's MULADDC assembly clobbers r7, which is the frame pointer on Thumb-1. mbedtls only
-# guards against this at -O0 (assuming any -Ox implies -fomit-frame-pointer), so opt this one file
-# back out for builds that pass -fno-omit-frame-pointer.
+# The MULADDC assembly in bignum_core.c clobbers r7, which is the frame pointer on Thumb-1. mbedtls
+# only guards against this at -O0 (assuming any -Ox implies -fomit-frame-pointer), so opt this one
+# file back out for builds that pass -fno-omit-frame-pointer.
 set_source_files_properties(
-  ${MBEDTLS_ROOT}/library/bignum.c PROPERTIES COMPILE_OPTIONS -fomit-frame-pointer
+  ${TF_PSA_CRYPTO_ROOT}/drivers/builtin/src/bignum_core.c PROPERTIES COMPILE_OPTIONS
+                                                                     -fomit-frame-pointer
   )
 
 if(NOT CMAKE_BUILD_TYPE STREQUAL "Debug")
   set_source_files_properties(
-    ${MBEDTLS_ROOT}/library/chacha20.c ${MBEDTLS_ROOT}/library/poly1305.c PROPERTIES COMPILE_OPTIONS
-                                                                                     -O2
+    ${TF_PSA_CRYPTO_ROOT}/drivers/builtin/src/chacha20.c
+    ${TF_PSA_CRYPTO_ROOT}/drivers/builtin/src/poly1305.c PROPERTIES COMPILE_OPTIONS -O2
     )
 endif()
 

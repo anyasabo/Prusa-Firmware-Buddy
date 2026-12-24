@@ -55,7 +55,15 @@ int ff_cre_syncobj (	/* 1:Function succeeded, 0:Could not create the sync object
 )
 {
 	/* FreeRTOS */
-	*sobj = xSemaphoreCreateMutex();
+	/* Prusa: one static mutex for each volume, which stays valid after the unmount. A task
+	/  can hold it or wait for it when the USB host task unmounts a removed drive. */
+	static StaticSemaphore_t buffers[FF_VOLUMES];
+	static SemaphoreHandle_t mutexes[FF_VOLUMES];
+
+	if (mutexes[vol] == NULL) {
+		mutexes[vol] = xSemaphoreCreateMutexStatic(&buffers[vol]);
+	}
+	*sobj = mutexes[vol];
 	return (int)(*sobj != NULL);
 }
 
@@ -72,8 +80,8 @@ int ff_del_syncobj (	/* 1:Function succeeded, 0:Could not delete due to an error
 	FF_SYNC_t sobj		/* Sync object tied to the logical drive to be deleted */
 )
 {
-	/* FreeRTOS */
-    vSemaphoreDelete(sobj);
+	/* Prusa: the mutex is static, see ff_cre_syncobj() */
+	(void)sobj;
 	return 1;
 }
 

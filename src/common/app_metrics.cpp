@@ -99,7 +99,7 @@ void RecordRuntimeStats() {
             if (mem_is_heap_allocated(stack_base)) {
                 s = malloc_usable_size((void *)stack_base);
             }
-            metric_record_custom(&stack, ",n=%.7s t=%i,m=%hu", task_name, s, task_statuses[idx].usStackHighWaterMark);
+            metric_record_custom(&stack, ",n=%.7s t=%i,m=%" PRIu32, task_name, s, task_statuses[idx].usStackHighWaterMark);
         }
     }
 

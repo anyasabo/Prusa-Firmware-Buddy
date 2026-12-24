@@ -19,7 +19,9 @@ if(MCU MATCHES "STM32F4"
   target_include_directories(FreeRTOS PUBLIC Source/portable/GCC/ARM_CM4F)
   set_source_files_properties(Source/portable/GCC/ARM_CM4F/port.c PROPERTIES COMPILE_OPTIONS -fomit-frame-pointer)
 elseif(MCU MATCHES "STM32G0" OR MCU MATCHES "STM32C0")
-  target_sources(FreeRTOS PRIVATE Source/portable/GCC/ARM_CM0/port.c)
+  target_sources(
+    FreeRTOS PRIVATE Source/portable/GCC/ARM_CM0/port.c Source/portable/GCC/ARM_CM0/portasm.c
+    )
   target_include_directories(FreeRTOS PUBLIC Source/portable/GCC/ARM_CM0)
   set_source_files_properties(Source/portable/GCC/ARM_CM0/port.c PROPERTIES COMPILE_OPTIONS -fomit-frame-pointer)
 elseif(MCU MATCHES "STM32H5" OR MCU MATCHES "STM32MP2")

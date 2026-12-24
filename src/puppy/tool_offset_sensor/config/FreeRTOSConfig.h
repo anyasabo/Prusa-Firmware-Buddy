@@ -45,7 +45,14 @@
 /* Ensure definitions are only used by the compiler, and not by the assembler. */
 #if defined(__ICCARM__) || defined(__ARMCC_VERSION) || defined(__GNUC__)
     #include <stdint.h>
+    #ifdef __cplusplus
+extern "C" {
+    #endif
 extern uint32_t SystemCoreClock;
+void hal_panic();
+    #ifdef __cplusplus
+}
+    #endif
 #endif
 
 /* Configuration for ARM_CM33_NTZ port */
@@ -95,15 +102,10 @@ to all Cortex-M ports, and do not rely on any particular library functions. */
 See http://www.FreeRTOS.org/RTOS-Cortex-M3-M4.html. */
 #define configMAX_SYSCALL_INTERRUPT_PRIORITY (configLIBRARY_MAX_SYSCALL_INTERRUPT_PRIORITY << (8 - configPRIO_BITS))
 
-void hal_panic();
 #define configASSERT(x)           \
     if ((x) == 0) {               \
         taskDISABLE_INTERRUPTS(); \
         hal_panic();              \
     }
-
-#define xPortPendSVHandler  PendSV_Handler
-#define xPortSysTickHandler SysTick_Handler
-#define vPortSVCHandler     SVC_Handler
 
 #endif /* FREERTOS_CONFIG_H */

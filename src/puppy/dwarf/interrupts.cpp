@@ -10,12 +10,6 @@
 
 extern "C" {
 
-void SysTick_Handler() {
-    // call FreeRtos's systick, as we have disabled its own SysTick_Handler
-    extern void xPortSysTickHandler();
-    xPortSysTickHandler();
-}
-
 void DMA1_Channel1_IRQHandler() {
     HAL_DMA_IRQHandler(&hdma_adc1);
 }

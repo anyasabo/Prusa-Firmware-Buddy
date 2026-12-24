@@ -44,7 +44,14 @@
 /* Ensure definitions are only used by the compiler, and not by the assembler. */
 #if defined(__ICCARM__) || defined(__ARMCC_VERSION) || defined(__GNUC__)
     #include <stdint.h>
+    #ifdef __cplusplus
+extern "C" {
+    #endif
 extern uint32_t SystemCoreClock;
+void hal_panic();
+    #ifdef __cplusplus
+}
+    #endif
 #endif
 
 /* Clock configuration */
@@ -55,6 +62,7 @@ extern uint32_t SystemCoreClock;
 #define configSUPPORT_DYNAMIC_ALLOCATION      0
 #define configSUPPORT_STATIC_ALLOCATION       1
 #define configMINIMAL_STACK_SIZE              32
+#define configENABLE_MPU                      0
 #define configUSE_PREEMPTION                  1
 #define configUSE_IDLE_HOOK                   0
 #define configUSE_TICK_HOOK                   1
@@ -72,13 +80,8 @@ extern uint32_t SystemCoreClock;
  * called from any ISR. */
 #define configMAX_PRIORITIES 7
 
-void hal_panic();
 #define configASSERT(x)           \
     if ((x) == 0) {               \
         taskDISABLE_INTERRUPTS(); \
         hal_panic();              \
     }
-
-#define xPortPendSVHandler  PendSV_Handler
-#define xPortSysTickHandler SysTick_Handler
-#define vPortSVCHandler     SVC_Handler

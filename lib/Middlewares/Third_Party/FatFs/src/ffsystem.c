@@ -39,7 +39,7 @@ void ff_memfree (
 /* Definitions of Mutex                                                   */
 /*------------------------------------------------------------------------*/
 
-#define OS_TYPE	0	/* 0:Win32, 1:uITRON4.0, 2:uC/OS-II, 3:FreeRTOS, 4:CMSIS-RTOS */
+#define OS_TYPE	3	/* PRUSA: FreeRTOS. 0:Win32, 1:uITRON4.0, 2:uC/OS-II, 3:FreeRTOS, 4:CMSIS-RTOS */
 
 
 #if   OS_TYPE == 0	/* Win32 */
@@ -97,7 +97,13 @@ int ff_mutex_create (	/* Returns 1:Function succeeded or 0:Could not create the 
 	return (int)(err == OS_NO_ERR);
 
 #elif OS_TYPE == 3	/* FreeRTOS */
-	Mutex[vol] = xSemaphoreCreateMutex();
+	/* Prusa: static mutexes, which stay valid after the unmount. A task can hold the volume
+	/  mutex or wait for it when the USB host task unmounts a removed drive. */
+	static StaticSemaphore_t buffers[FF_VOLUMES + 1];
+
+	if (Mutex[vol] == NULL) {
+		Mutex[vol] = xSemaphoreCreateMutexStatic(&buffers[vol]);
+	}
 	return (int)(Mutex[vol] != NULL);
 
 #elif OS_TYPE == 4	/* CMSIS-RTOS */
@@ -133,7 +139,8 @@ void ff_mutex_delete (	/* Returns 1:Function succeeded or 0:Could not delete due
 	OSMutexDel(Mutex[vol], OS_DEL_ALWAYS, &err);
 
 #elif OS_TYPE == 3	/* FreeRTOS */
-	vSemaphoreDelete(Mutex[vol]);
+	/* Prusa: the mutex is static, see ff_mutex_create() */
+	(void)vol;
 
 #elif OS_TYPE == 4	/* CMSIS-RTOS */
 	osMutexDelete(Mutex[vol]);
